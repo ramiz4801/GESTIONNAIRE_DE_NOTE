@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Résultats des notes des élèves</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="{{ url_for('static', filename='main.js') }}"></script>
+</head>
+<body>
+    <button class="theme-toggle" onclick="toggleDarkMode()">
+        <i class="fas fa-moon"></i>
+    </button>
+    
+    <header>
+        <figure id="sticky">
+         <a href = "{{ url_for('static', filename='img/road-g9ad19456f_1280.jpg')}}">
+           <img class="logo" src="{{ url_for('static', filename='img/nature.jpg')}}"
+             alt="Photo d'un ecologiste'" title="cliquer ici pour agrandir"  />
+         </a>
+     
+         <a href = "{{ url_for('static', filename='img/activiste.jpg')}}">
+           <img class="logo" src="{{ url_for('static', filename='img/activiste_mini.jpg')}}"
+             alt="Photo d'un ecologiste'" title="cliquer ici pour agrandir"  />
+         </a>
+     
+          <a href = "{{ url_for('static', filename='img/horizon.jpg')}}">
+           <img class="logo" src="{{ url_for('static', filename='img/horizon_mini.jpg')}}"
+             alt="Photo d'un paysage" title="cliquer ici pour agrandir"  />
+         </a>
+     
+         <a href = "{{ url_for('static', filename='img/park.jpg')}}">
+           <img class="logo" src="{{ url_for('static', filename='img/park_mini.jpg')}}"
+             alt="Photo d'un parck'" title="cliquer ici pour agrandir"  />
+         </a>
+     
+         <a href = "{{ url_for('static', filename='img/fleur.jpg')}}">
+           <img class="logo" src="{{ url_for('static', filename='img/fleur_mini.jpg')}}"
+             alt="Photo de fleur" title="cliquer ici pour agrandir"  />
+         </a>
+     
+         <a href = "{{ url_for('static', filename='img/dandelion-445228__480.jpg')}}">
+           <img class="logo" src="{{ url_for('static', filename='img/dandelion_mini.jpg')}}"
+             alt="Photo de fleur" title="cliquer ici pour agrandir"  />
+         </a>
+     
+         <a href = "{{ url_for('static', filename='img/fantasy-2049567__480.jpg')}}">
+           <img class="logo" src="{{ url_for('static', filename='img/fantasy_mini.jpg')}}"
+             alt="Photo de papillon" title="cliquer ici pour agrandir"  />
+         </a>
+     
+         <a href = "{{ url_for('static', filename='img/mountain-landscape-2031539__480.jpg')}}">
+           <img class="logo" src="{{ url_for('static', filename='img/mountain_mini.jpg')}}"
+             alt="Photo de papillon" title="cliquer ici pour agrandir"  />
+         </a>
+     
+         <figcaption class="clignote"> Bienvenu à vous</figcaption>
+         </figure>
+     
+       </header>
+       
+    <div class="container">
+        <h1><i class="fas fa-chart-bar"></i> Résultats des notes des élèves</h1>
+
+        <nav>
+            <a href="{{ url_for('index') }}"><i class="fas fa-edit"></i> Enregistrement</a>
+            <a href="{{ url_for('results') }}" class="active"><i class="fas fa-chart-bar"></i> Resultats</a>
+        </nav>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}">
+                        <i class="fas fa-{% if category == 'success' %}check-circle{% else %}exclamation-circle{% endif %}"></i>
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <div class="search-filter-container">
+            <div class="search-container">
+                <input type="text" id="student-search" class="search-input" placeholder="Rechercher un élève...">
+            </div>
+            <div class="filter-container">
+                <select id="grade-filter" class="search-input">
+                    <option value="all">Toutes les moyennes</option>
+                    <option value="above15">Moyenne ≥ 15</option>
+                    <option value="between10and15">10 ≤ Moyenne < 15</option>
+                    <option value="below10">Moyenne < 10</option>
+                </select>
+            </div>
+        </div>
+
+        <h2><i class="fas fa-table"></i> Notes par élève</h2>
+        
+        <div class="table-container">
+            <table id="grades-table">
+                <thead>
+                    <tr>
+                        <th>Élève</th>
+                        {% for subject in subjects %}
+                            <th>{{ subject.name }}</th>
+                        {% endfor %}
+                        <th>Moyenne</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for student in students %}
+                        <tr>
+                            <td>{{ student.name }}</td>
+                            {% for subject in subjects %}
+                                {% if student.id in student_averages and subject.id in student_averages[student.id]['subject_grades'] %}
+                                    <td>{{ "%.2f"|format(student_averages[student.id]['subject_grades'][subject.id]) }}</td>
+                                {% else %}
+                                    <td>-</td>
+                                {% endif %}
+                            {% endfor %}
+                            <td class="average {% if student.id in student_averages %}{% if student_averages[student.id]['average'] < 10 %}below-average{% elif student_averages[student.id]['average'] >= 15 %}above-average{% endif %}{% endif %}">
+                                {% if student.id in student_averages %}
+                                    {{ "%.2f"|format(student_averages[student.id]['average']) }}
+                                {% else %}
+                                    -
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+
+        <div class="export-buttons">
+            <a href="{{ url_for('download_excel') }}" class="btn btn-export">
+                <i class="fas fa-file-excel"></i> Exporter en Excel
+            </a>
+            <a href="{{ url_for('download_pdf') }}" class="btn btn-export">
+                <i class="fas fa-file-pdf"></i> Exporter en PDF
+            </a>
+        </div>
+
+        <h2><i class="fas fa-chart-pie"></i> Statistiques</h2>
+        <div class="stats-container">
+            <div class="stat-card fade-in">
+                <h3><i class="fas fa-trophy"></i> Meilleur élève</h3>
+                <p id="best-student">
+                    {% if class_stats.best_student.name %}
+                        {{ class_stats.best_student.name }} ({{ "%.2f"|format(class_stats.best_student.average) }})
+                    {% else %}
+                        Aucun élève
+                    {% endif %}
+                </p>
+            </div>
+
+            <div class="stat-card fade-in">
+                <h3><i class="fas fa-exclamation-triangle"></i> Élève à suivre</h3>
+                <p id="worst-student">
+                    {% if class_stats.worst_student.name %}
+                        {{ class_stats.worst_student.name }} ({{ "%.2f"|format(class_stats.worst_student.average) }})
+                    {% else %}
+                        Aucun élève
+                    {% endif %}
+                </p>
+            </div>
+
+            <div class="stat-card fade-in">
+                <h3><i class="fas fa-calculator"></i> Moyenne de la classe</h3>
+                <p id="class-average">
+                    {% if class_stats.class_average > 0 %}
+                        {{ "%.2f"|format(class_stats.class_average) }}
+                    {% else %}
+                        Aucune note
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+
+        <h2><i class="fas fa-chart-line"></i> Représentation graphique</h2>
+        <div class="graph-container">
+            <img src="data:image/png;base64,{{ plot_data }}" alt="Graphique des notes" class="fade-in">
+        </div>
+    </div>
+</body>
+</html>
