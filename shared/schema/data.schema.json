@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GestionnaireDeNoteExport",
+  "type": "object",
+  "required": ["schemaVersion", "exportedAt", "data"],
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "exportedAt": { "type": "string", "format": "date-time" },
+    "data": {
+      "type": "object",
+      "required": ["students", "subjects", "grades"],
+      "properties": {
+        "students": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "name"],
+            "properties": {
+              "id": { "type": "integer" },
+              "name": { "type": "string" }
+            }
+          }
+        },
+        "subjects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "name"],
+            "properties": {
+              "id": { "type": "integer" },
+              "name": { "type": "string" },
+              "coefficient": { "type": "number", "default": 1 }
+            }
+          }
+        },
+        "grades": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "student_id", "subject_id", "value"],
+            "properties": {
+              "id": { "type": "integer" },
+              "student_id": { "type": "integer" },
+              "subject_id": { "type": "integer" },
+              "value": { "type": "number", "minimum": 0, "maximum": 20 },
+              "created_at": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

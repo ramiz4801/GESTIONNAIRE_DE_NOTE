@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f766e">
+  <title>Gestionnaire de Notes - Offline</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Gestionnaire de Notes</h1>
+      <p class="muted">Mode hors ligne (PWA)</p>
+    </div>
+    <div class="top-actions">
+      <span id="netStatus" class="pill">Hors ligne</span>
+      <button id="installBtn" class="btn ghost" hidden>Installer</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <h2>Données</h2>
+      <div class="row">
+        <button id="exportBtn" class="btn">Exporter JSON</button>
+        <label class="btn ghost file-btn">Importer JSON<input type="file" id="importFile" accept="application/json" hidden></label>
+        <button id="seedBtn" class="btn ghost">Données démo</button>
+        <button id="resetBtn" class="btn danger">Réinitialiser</button>
+      </div>
+      <p id="msg" class="msg"></p>
+    </section>
+
+    <section class="grid2">
+      <div class="card">
+        <h2>Élèves</h2>
+        <form id="studentForm" class="row">
+          <input id="studentName" placeholder="Nom de l'élève" required>
+          <button class="btn" type="submit">Ajouter</button>
+        </form>
+        <ul id="studentsList" class="list"></ul>
+      </div>
+      <div class="card">
+        <h2>Matières</h2>
+        <form id="subjectForm" class="row">
+          <input id="subjectName" placeholder="Nom de la matière" required>
+          <input id="subjectCoef" type="number" step="0.1" min="0.1" value="1" title="Coefficient" style="max-width:110px">
+          <button class="btn" type="submit">Ajouter</button>
+        </form>
+        <ul id="subjectsList" class="list"></ul>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Ajouter une note</h2>
+      <form id="gradeForm" class="row wrap">
+        <select id="gradeStudent" required></select>
+        <select id="gradeSubject" required></select>
+        <input id="gradeValue" type="number" min="0" max="20" step="0.5" placeholder="Note /20" required style="max-width:130px">
+        <button class="btn" type="submit">Enregistrer</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="row between">
+        <h2>Résultats</h2>
+        <input id="search" placeholder="Rechercher un élève..." style="max-width:260px">
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr id="theadRow"><th>Élève</th><th>Moyenne</th></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="grid3">
+      <div class="card stat"><div class="muted">Moyenne classe</div><div id="statClass" class="stat-val">-</div></div>
+      <div class="card stat"><div class="muted">Meilleur élève</div><div id="statBest" class="stat-val small">-</div></div>
+      <div class="card stat"><div class="muted">Élève à suivre</div><div id="statWorst" class="stat-val small">-</div></div>
+    </section>
+  </main>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
