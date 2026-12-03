@@ -1,188 +1,157 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gestionnaire de Notes - Tableau de Bord</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
-    <script src="{{ url_for('static', filename='main.js') }}"></script>
-</head>
-
-<body>
-    
-    <header>
-        <figure id="sticky">
-         <a href = "{{ url_for('static', filename='img/road-g9ad19456f_1280.jpg')}}">
-           <img class="logo" src="{{ url_for('static', filename='img/nature.jpg')}}"
-             alt="Photo d'un ecologiste'" title="cliquer ici pour agrandir"  />
-         </a>
-     
-         <a href = "{{ url_for('static', filename='img/activiste.jpg')}}">
-           <img class="logo" src="{{ url_for('static', filename='img/activiste_mini.jpg')}}"
-             alt="Photo d'un ecologiste'" title="cliquer ici pour agrandir"  />
-         </a>
-     
-          <a href = "{{ url_for('static', filename='img/horizon.jpg')}}">
-           <img class="logo" src="{{ url_for('static', filename='img/horizon_mini.jpg')}}"
-             alt="Photo d'un paysage" title="cliquer ici pour agrandir"  />
-         </a>
-     
-         <a href = "{{ url_for('static', filename='img/park.jpg')}}">
-           <img class="logo" src="{{ url_for('static', filename='img/park_mini.jpg')}}"
-             alt="Photo d'un parck'" title="cliquer ici pour agrandir"  />
-         </a>
-     
-         <a href = "{{ url_for('static', filename='img/fleur.jpg')}}">
-           <img class="logo" src="{{ url_for('static', filename='img/fleur_mini.jpg')}}"
-             alt="Photo de fleur" title="cliquer ici pour agrandir"  />
-         </a>
-     
-         <a href = "{{ url_for('static', filename='img/dandelion-445228__480.jpg')}}">
-           <img class="logo" src="{{ url_for('static', filename='img/dandelion_mini.jpg')}}"
-             alt="Photo de fleur" title="cliquer ici pour agrandir"  />
-         </a>
-     
-         <a href = "{{ url_for('static', filename='img/fantasy-2049567__480.jpg')}}">
-           <img class="logo" src="{{ url_for('static', filename='img/fantasy_mini.jpg')}}"
-             alt="Photo de papillon" title="cliquer ici pour agrandir"  />
-         </a>
-     
-         <a href = "{{ url_for('static', filename='img/mountain-landscape-2031539__480.jpg')}}">
-           <img class="logo" src="{{ url_for('static', filename='img/mountain_mini.jpg')}}"
-             alt="Photo de papillon" title="cliquer ici pour agrandir"  />
-         </a>
-     
-         <figcaption class="clignote"> Bienvenu à vous</figcaption>
-         </figure>
-     
-       </header>
-
-    <div class="container">
-        <h1><i class="fas fa-graduation-cap"></i> Gestionnaire de Notes</h1>
-        
-        <button class="theme-toggle" onclick="toggleDarkMode()">
-            <i class="fas fa-moon"></i>
-        </button>
-        
-        <nav>
-            <a href="{{ url_for('index') }}" class="active"><i class="fas fa-edit"></i> Enregistrement</a>
-            <a href="{{ url_for('results') }}"><i class="fas fa-chart-bar"></i> Résultats</a>
-        </nav>
-
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                {% for category, message in messages %}
-                    <div class="alert alert-{{ category }}">
-                        <i class="fas fa-{% if category == 'success' %}check-circle{% else %}exclamation-circle{% endif %}"></i>
-                        {{ message }}
-                    </div>
-                {% endfor %}
-            {% endif %}
-        {% endwith %}
-
-        <div class="form-container">
-            <div class="form-grid">
-                <div class="form-section">
-                    <h2><i class="fas fa-user-plus"></i> Ajouter un Nouvel Élève</h2>
-                    <form action="{{ url_for('add_student') }}" method="POST" class="mb-4">
-                        <div class="form-group">
-                            <label for="student_name"><i class="fas fa-user"></i> Nom de l'élève :</label>
-                            <input type="text" name="name" id="student_name" required placeholder="Entrez le nom de l'élève">
-                        </div>
-                        <button type="submit" class="btn"><i class="fas fa-plus"></i> Ajouter l'Élève</button>
-                    </form>
-
-                    <h2><i class="fas fa-user-minus"></i> Supprimer un Élève</h2>
-                    <form action="{{ url_for('delete_student') }}" method="POST" class="mb-4">
-                        <div class="form-group">
-                            <label for="student_to_delete"><i class="fas fa-user-times"></i> Sélectionner un élève :</label>
-                            <select name="student_id" id="student_to_delete" required>
-                                <option value="">-- Choisir un élève --</option>
-                                {% for student in students %}
-                                    <option value="{{ student.id }}">{{ student.name }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <button type="submit" class="btn btn-danger"><i class="fas fa-trash"></i> Supprimer l'Élève</button>
-                    </form>
-                </div>
-
-                <div class="form-section">
-                    <h2><i class="fas fa-book-plus"></i> Ajouter un Nouveau Sujet</h2>
-                    <form action="{{ url_for('add_subject') }}" method="POST" class="mb-4">
-                        <div class="form-group">
-                            <label for="subject_name"><i class="fas fa-book"></i> Nom du sujet :</label>
-                            <input type="text" name="name" id="subject_name" required placeholder="Entrez le nom du sujet">
-                        </div>
-                        <button type="submit" class="btn"><i class="fas fa-plus"></i> Ajouter le Sujet</button>
-                    </form>
-
-                    <h2><i class="fas fa-book-minus"></i> Supprimer un Sujet</h2>
-                    <form action="{{ url_for('delete_subject') }}" method="POST" class="mb-4">
-                        <div class="form-group">
-                            <label for="subject_to_delete"><i class="fas fa-book-times"></i> Sélectionner un sujet :</label>
-                            <select name="subject_id" id="subject_to_delete" required>
-                                <option value="">-- Choisir un sujet --</option>
-                                {% for subject in subjects %}
-                                    <option value="{{ subject.id }}">{{ subject.name }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <button type="submit" class="btn btn-danger"><i class="fas fa-trash"></i> Supprimer le Sujet</button>
-                    </form>
-                </div>
-
-                <div class="form-section full-width">
-                    <h2><i class="fas fa-star"></i> Attribuer une Note</h2>
-                    <form action="{{ url_for('add_grade') }}" method="POST">
-                        <div class="form-grid-3">
-                            <div class="form-group">
-                                <label for="student"><i class="fas fa-user"></i> Élève :</label>
-                                <select name="student" id="student" required>
-                                    <option value="">-- Choisir un élève --</option>
-                                    {% for student in students %}
-                                        <option value="{{ student.id }}">{{ student.name }}</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-
-                            <div class="form-group">
-                                <label for="subject"><i class="fas fa-book"></i> Sujet :</label>
-                                <select name="subject" id="subject" required>
-                                    <option value="">-- Choisir un sujet --</option>
-                                    {% for subject in subjects %}
-                                        <option value="{{ subject.id }}">{{ subject.name }}</option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-
-                            <div class="form-group">
-                                <label for="grade">Note (sur 20)</label>
-                                <input type="number" step="0.5" min="0" max="20" name="grade" id="grade" required>
-                            </div>
-                        </div>
-                        <button type="submit" class="btn"><i class="fas fa-plus"></i> Ajouter la Note</button>
-                    </form>
-                </div>
+{% extends "base.html" %}
+{% block title %}Saisie · Gestionnaire de Notes{% endblock %}
+{% block content %}
+<section class="hero">
+    <div class="hero-copy">
+        <p class="eyebrow">Tableau de bord</p>
+        <h1>Vos notes, simplement.</h1>
+        <p class="hero-text">Gérez vos élèves, vos matières et vos notes.</p>
+        <div class="hero-actions">
+            <a class="btn btn-primary" href="#gradeForm">Ajouter une note</a>
+            <a class="btn btn-soft" href="{{ url_for('results') }}">Voir les résultats</a>
+        </div>
+    </div>
+    <div class="scale-card">
+        <div class="scale-head">
+            <span class="scale-icon" aria-hidden="true">10</span>
+            <div>
+                <span class="scale-label">Moyenne générale sur 10</span>
             </div>
         </div>
     </div>
+</section>
 
-    <script>
-        // Ajouter une animation de fade-out aux alertes après 5 secondes
-        document.addEventListener('DOMContentLoaded', function() {
-            const alerts = document.querySelectorAll('.alert');
-            alerts.forEach(alert => {
-                setTimeout(() => {
-                    alert.style.opacity = '0';
-                    setTimeout(() => {
-                        alert.style.display = 'none';
-                    }, 500);
-                }, 5000);
-            });
-        });
-    </script>
-</body>
-</html>
+<section class="stats-row" aria-label="Chiffres clés">
+    <article class="stat-card">
+        <span class="stat-label">Élèves</span>
+        <strong class="stat-value">{{ students|length }}</strong>
+    </article>
+    <article class="stat-card">
+        <span class="stat-label">Matières</span>
+        <strong class="stat-value">{{ subjects|length }}</strong>
+    </article>
+    <article class="stat-card">
+        <span class="stat-label">Notes saisies</span>
+        <strong class="stat-value">{{ grade_count }}</strong>
+    </article>
+</section>
+
+<div class="grid-2">
+    <section class="card">
+        <header class="card-head">
+            <h2>Élèves</h2>
+            <span class="badge">{{ students|length }}</span>
+        </header>
+        <form action="{{ url_for('add_student') }}" method="POST" class="stack">
+            <label for="student_name">Nom de l'élève</label>
+            <input type="text" name="name" id="student_name" required placeholder="Ex. Awa Traoré" autocomplete="off">
+            <button type="submit" class="btn btn-primary">Ajouter l'élève</button>
+        </form>
+        <ul class="list" id="studentsList">
+            {% for student in students %}
+                <li>
+                    <span class="list-main">{{ student.name }}</span>
+                    <span class="meta">{{ "%.2f"|format(student.average) if student.average is not none else "—" }}/10</span>
+                    <form action="{{ url_for('delete_student') }}" method="POST" class="inline-form">
+                        <input type="hidden" name="student_id" value="{{ student.id }}">
+                        <button type="submit" class="icon-btn" title="Supprimer {{ student.name }}" aria-label="Supprimer {{ student.name }}">✕</button>
+                    </form>
+                </li>
+            {% else %}
+                <li class="empty">Aucun élève pour le moment.</li>
+            {% endfor %}
+        </ul>
+    </section>
+
+    <section class="card">
+        <header class="card-head">
+            <h2>Matières</h2>
+            <span class="badge">{{ subjects|length }}</span>
+        </header>
+        <form action="{{ url_for('add_subject') }}" method="POST" class="stack">
+            <label for="subject_name">Nom de la matière</label>
+            <input type="text" name="name" id="subject_name" required placeholder="Ex. Mathématiques" autocomplete="off">
+            <label for="subject_scale">Barème de notation</label>
+            <select name="scale" id="subject_scale">
+                <option value="20" selected>Sur 20</option>
+                <option value="10">Sur 10</option>
+            </select>
+            <button type="submit" class="btn btn-primary">Ajouter la matière</button>
+        </form>
+        <ul class="list" id="subjectsList">
+            {% for subject in subjects %}
+                <li>
+                    <span class="list-main">{{ subject.name }}</span>
+                    <form action="{{ url_for('update_subject_scale') }}" method="POST" class="inline-form scale-form">
+                        <input type="hidden" name="subject_id" value="{{ subject.id }}">
+                        <select name="scale" class="scale-select" aria-label="Barème de {{ subject.name }}"
+                                onchange="this.form.submit()">
+                            <option value="20" {% if subject.scale != 10 %}selected{% endif %}>/20</option>
+                            <option value="10" {% if subject.scale == 10 %}selected{% endif %}>/10</option>
+                        </select>
+                    </form>
+                    <form action="{{ url_for('delete_subject') }}" method="POST" class="inline-form">
+                        <input type="hidden" name="subject_id" value="{{ subject.id }}">
+                        <button type="submit" class="icon-btn" title="Supprimer {{ subject.name }}" aria-label="Supprimer {{ subject.name }}">✕</button>
+                    </form>
+                </li>
+            {% else %}
+                <li class="empty">Aucune matière pour le moment.</li>
+            {% endfor %}
+        </ul>
+    </section>
+</div>
+
+<section class="card" id="gradeForm">
+    <header class="card-head">
+        <h2>Attribuer une note</h2>
+    </header>
+    <form action="{{ url_for('add_grade') }}" method="POST" class="stack-sm">
+        <div class="grid-3">
+            <div class="field">
+                <label for="student">Élève</label>
+                <select name="student" id="student" required>
+                    <option value="">Choisir un élève</option>
+                    {% for student in students %}
+                        <option value="{{ student.id }}">{{ student.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="field">
+                <label for="subject">Matière</label>
+                <select name="subject" id="subject" required>
+                    <option value="">Choisir une matière</option>
+                    {% for subject in subjects %}
+                        <option value="{{ subject.id }}" data-scale="{{ 10 if subject.scale == 10 else 20 }}">{{ subject.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="field">
+                <label for="grade" id="gradeLabel">Note /20</label>
+                <input type="number" step="0.25" min="0" max="20" name="grade" id="grade" required>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Ajouter la note</button>
+    </form>
+</section>
+
+<script>
+    (function () {
+        var subjectSelect = document.getElementById('subject');
+        var gradeInput = document.getElementById('grade');
+        var gradeLabel = document.getElementById('gradeLabel');
+        if (!subjectSelect) return;
+        function syncScale() {
+            var option = subjectSelect.options[subjectSelect.selectedIndex];
+            var scale = option ? (option.getAttribute('data-scale') || '20') : '20';
+            gradeInput.max = scale;
+            gradeLabel.textContent = 'Note /' + scale;
+            if (parseFloat(gradeInput.value) > parseFloat(scale)) {
+                gradeInput.value = '';
+            }
+        }
+        subjectSelect.addEventListener('change', syncScale);
+        syncScale();
+    })();
+</script>
+{% endblock %}

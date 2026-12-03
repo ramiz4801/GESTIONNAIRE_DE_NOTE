@@ -1,12 +1,17 @@
-const CACHE_NAME = 'gdn-offline-v1';
+const CACHE_NAME = 'gdn-offline-v14';
 const ASSETS = [
   './',
   './index.html',
+  './favicon.ico',
   './manifest.webmanifest',
   './css/style.css',
   './js/app.js',
   './js/db.js',
-  './icons/icon.svg'
+  './js/exporters.js',
+  './img/profile.jpg',
+  './icons/icon.svg',
+  './icons/icon-192.png',
+  './icons/icon-512.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -25,14 +30,17 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     caches.match(req).then(cached => {
       if (cached) return cached;
-      return fetch(req).then(res => {
-        const copy = res.clone();
+      return fetch(req).then(async (res) => {
         const url = new URL(req.url);
-        if (url.origin === self.location.origin) {
-          caches.open(CACHE_NAME).then(cache => cache.put(req, copy)).catch(() => {});
+        if (url.origin === self.location.origin && res.ok) {
+          const copy = res.clone();
+          try {
+            const cache = await caches.open(CACHE_NAME);
+            await cache.put(req, copy);
+          } catch (_) { /* cache indisponible : on sert la réponse réseau */ }
         }
         return res;
-      }).catch(() => caches.match('./index.html'));
+      }).catch(() => req.mode === 'navigate' ? caches.match('./index.html') : Response.error());
     })
   );
 });

@@ -17,6 +17,9 @@ instance/
 # Build / packaging artifacts
 build/
 dist/
+# L'APK portable est distribué avec le dépôt, contrairement aux autres artefacts de build.
+!apps/offline/dist/
+!apps/offline/dist/gestionnaire-notes.apk
 *.spec.bak
 *.egg-info/
 application_ramiz.zip

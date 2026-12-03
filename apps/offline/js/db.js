@@ -52,15 +52,59 @@ export async function getAllData(db) {
   return { students, subjects, grades };
 }
 
+export function normalizeScale(value) {
+  return Number(value) === 10 ? 10 : 20;
+}
+
 export async function addStudent(db, name) {
   const tx = db.transaction('students', 'readwrite');
   tx.objectStore('students').add({ name: name.trim() });
   await txDone(tx);
 }
 
-export async function addSubject(db, name, coefficient = 1) {
+export async function addSubject(db, name, scale = 20) {
   const tx = db.transaction('subjects', 'readwrite');
-  tx.objectStore('subjects').add({ name: name.trim(), coefficient: Number(coefficient) || 1 });
+  tx.objectStore('subjects').add({ name: name.trim(), scale: normalizeScale(scale) });
+  await txDone(tx);
+}
+
+export async function updateSubjectScale(db, id, scale) {
+  const tx = db.transaction('subjects', 'readwrite');
+  const store = tx.objectStore('subjects');
+  const subject = await reqp(store.get(Number(id)));
+  if (subject) store.put({ ...subject, scale: normalizeScale(scale) });
+  await txDone(tx);
+}
+
+/** Attribue un barème aux matières créées avant l’arrivée du barème par matière. */
+export async function ensureSubjectScales(db, fallbackScale = 20) {
+  const tx = db.transaction('subjects', 'readwrite');
+  const store = tx.objectStore('subjects');
+  const subjects = await reqp(store.getAll());
+  let updated = 0;
+  for (const subject of subjects) {
+    if (subject.scale === 10 || subject.scale === 20) continue;
+    store.put({ ...subject, scale: normalizeScale(fallbackScale) });
+    updated += 1;
+  }
+  await txDone(tx);
+  return updated;
+}
+
+/** Convertit uniquement les notes d’une matière (ex. 15/20 → 7,5/10). */
+export async function convertSubjectGrades(db, subjectId, factor) {
+  const tx = db.transaction('grades', 'readwrite');
+  const store = tx.objectStore('grades');
+  const idx = store.index('subject_id');
+  const req = idx.openCursor(IDBKeyRange.only(Number(subjectId)));
+  req.onsuccess = () => {
+    const cursor = req.result;
+    if (!cursor) return;
+    const grade = cursor.value;
+    const converted = Math.round(Number(grade.value) * factor * 100) / 100;
+    cursor.update({ ...grade, value: converted });
+    cursor.continue();
+  };
   await txDone(tx);
 }
 
@@ -95,28 +139,25 @@ export async function deleteSubject(db, id) {
   await txDone(tx);
 }
 
+export async function convertAllGrades(db, factor) {
+  const tx = db.transaction('grades', 'readwrite');
+  const store = tx.objectStore('grades');
+  const req = store.openCursor();
+  req.onsuccess = () => {
+    const cursor = req.result;
+    if (!cursor) return;
+    const grade = cursor.value;
+    const converted = Math.round(Number(grade.value) * factor * 100) / 100;
+    cursor.update({ ...grade, value: converted });
+    cursor.continue();
+  };
+  await txDone(tx);
+}
+
 export async function clearAll(db) {
   const tx = db.transaction(['students', 'subjects', 'grades'], 'readwrite');
   tx.objectStore('students').clear();
   tx.objectStore('subjects').clear();
   tx.objectStore('grades').clear();
-  await txDone(tx);
-}
-
-export async function replaceAll(db, data) {
-  await clearAll(db);
-  const tx = db.transaction(['students', 'subjects', 'grades'], 'readwrite');
-  const sStore = tx.objectStore('students');
-  const subStore = tx.objectStore('subjects');
-  const gStore = tx.objectStore('grades');
-  for (const s of data.students || []) sStore.put({ id: Number(s.id), name: String(s.name) });
-  for (const s of data.subjects || []) subStore.put({ id: Number(s.id), name: String(s.name), coefficient: Number(s.coefficient ?? 1) || 1 });
-  for (const g of data.grades || []) gStore.put({
-    id: Number(g.id),
-    student_id: Number(g.student_id),
-    subject_id: Number(g.subject_id),
-    value: Number(g.value),
-    created_at: g.created_at || new Date().toISOString(),
-  });
   await txDone(tx);
 }

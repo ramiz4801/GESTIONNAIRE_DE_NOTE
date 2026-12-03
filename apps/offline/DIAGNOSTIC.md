@@ -1,0 +1,89 @@
+# Diagnostic version offline (PWA)
+
+Date : 2026-11-30
+
+## Vérifications effectuées
+- Serveur local : `python3 -m http.server 8080` actif.
+- HTTP 200 pour : `index.html`, `css/style.css`, `js/app.js`, `js/db.js`, `js/exporters.js`, `sw.js`, `manifest.webmanifest`, `icons/*`.
+- Manifeste JSON valide ; icônes PNG 192/512 générées et validées.
+- Équilibrage des accolades/parenthèses des fichiers JS OK.
+- Tentative de rendu Firefox headless non concluante dans cet environnement (timeout), donc diagnostic principalement statique + HTTP.
+
+## Bugs / risques corrigés
+1. **Téléchargements interrompus** : `URL.revokeObjectURL()` était appelé immédiatement après `click()`. Risque d’annulation du téléchargement selon le navigateur. Correction : ajout du `<a>` au DOM, `click()`, `remove()`, puis révocation après 1 s (JSON, CSV, texte, Excel).
+2. **Données démo incohérentes** : les matières étaient assignées par position après tri alphabétique (`Français`, `Histoire`, `Maths`), donc les notes n’allaient pas dans la matière attendue. Correction : recherche par nom.
+3. **Installabilité PWA** : le manifeste ne contenait qu’une icône SVG. Ajout d’icônes PNG 192×192 et 512×512 pour l’installation sur mobile/Chrome.
+4. **404 favicon** : ajout de `favicon.ico` + balises `<link rel="icon">`, puis mise en cache dans le Service Worker.
+5. **Cache obsolète** : `CACHE_NAME` passé de `v2` à `v11` au fil des correctifs, afin de forcer le remplacement de l’ancien cache. Le Service Worker n’est plus enregistré dans l’APK (assets déjà embarqués), ce qui évite de servir d’anciennes versions après mise à jour.
+6. **Classeur Excel illisible** : l’élément `x:LeftRightPane` utilisé pour le volet figé vertical n’existe pas dans le schéma SpreadsheetML 2003 (le bon nom est `x:LeftColumnRightPane`). Excel rejetait donc le fichier. Correction appliquée. Le BOM UTF-8 placé avant la déclaration XML a aussi été supprimé et l’encodage explicite `encoding="UTF-8"` ajouté.
+7. **Classeur toujours illisible après correction XSD** : le format `.xls` (SpreadsheetML 2003) reste fragile selon les versions d’Excel et ne permet pas les couleurs d’onglet RVB. L’export a été réécrit en **`.xlsx` (OOXML)**, généré directement dans le navigateur avec un mini-zip `STORE` et un CRC32, sans dépendance externe.
+8. **Erreur JavaScript bloquante** : `xfIndex[d.id] = xfs.length` lisait `xfs` pendant son propre initialisation (zone morte temporaire), ce qui empêchait toute génération. Correction avec un compteur dédié.
+9. **Incohérence des moyennes (historique, avant suppression du coefficient)** : les anciennes formules `SUM(...)/B3` ignoraient les coefficients alors que l’interface calculait des moyennes pondérées ; elles avaient été remplacées par `SUMPRODUCT` avec les coefficients stockés en `Configuration!D6:D...`. Depuis le 1er décembre 2026, le coefficient est supprimé : les formules utilisent `SUM/COUNT` sur les matières réellement notées.
+10. **Téléchargements dans l’APK Android** : la WebView Capacitor ne gère pas les `<a download>` avec une URL `blob:`. Ajout d’un plugin natif `GdnFiles` qui reçoit le contenu en base64 et l’écrit dans `Téléchargements` (MediaStore sur Android 10+, répertoire externe sur les versions antérieures). `downloadBlob()` détecte Capacitor et utilise ce chemin natif, avec repli sur le navigateur pour la PWA web. L’export Excel utilise ce helper.
+11. **Nettoyage** : suppression de variables inutilisées (`byId`, `colName`).
+12. **Audit du 30/11/2026 — exports asynchrones** : `downloadBlob()` est désormais `await`/`return` par les quatre exportateurs ; les boutons affichent le succès seulement après writing effectif et affichent « Échec export » en cas d’erreur (plus de faux succès ni de promise rejetée silencieusement).
+13. **Audit du 30/11/2026 — moyennes Excel (historique, avant suppression du coefficient)** : le dénominateur de la formule `Moyenne` était la somme des coefficients des matières notées. La feuille `Résultats` porte désormais son nom accentué et indique clairement qu’il s’agit d’un instantané.
+14. **Audit du 30/11/2026 — import JSON (historique, depuis retiré de l’offline)** : validation complète (notes 0..20, références, coefficients > 0) avant effacement, puis effacement + insertions dans une seule transaction IndexedDB ; un import invalide ne vide plus la base. Côté online, `/api/import` valide aussi le payload, conserve les identifiants et les horodatages fournis et ne renvoie plus le texte brut des exceptions.
+15. **Audit du 30/11/2026 — Android** : refus de permission correctement détecté, arguments de `reject()` corrigés, nom de fichier assaini, ligne MediaStore `IS_PENDING` supprimée en cas d’échec, signature Gradle conditionnée à la présence du keystore (reconstruction propre possible sans secret).
+
+## Alignement avec `Exament_Classement.xlsm`
+- Le fichier de référence contient 3 feuilles : `Notes`, `Résultats`, `Configuration`, avec colonnes `N°`, `Noms & Prénoms`, `Date de Naissance`, `Sexe`, matières, `Total`, `Moyenne`, `Rang`, `Observation`.
+- L’export Excel offline a été refait pour produire ces 3 feuilles, avec titres fusionnés, avertissement lecture seule, classement par moyenne décroissante et formules `Total`/`Moyenne`.
+- **Style repris du modèle** : police Arial 11, en-têtes bleu `#2E75B6`, `Total` bleu foncé `#1F4E79`, `Moyenne` vert `#375623`, `Rang` orange `#C55A11`, bordures fines blanches sur en-têtes et `#B8CCE4` sur les données, remplissages alternés (`#FFFFFF` / `#DEEAF1`), colonnes calculées colorées (`#BDD7EE`/`#A9C4E0`, `#E2EFDA`/`#C6E0B4`, `#FCE4D6`/`#F4B084`), notes d’aide Arial 9 sur fond vert clair.
+- Hauteurs de lignes, largeurs de colonnes, volets figés (`C3`, `E7`) et libellés fusionnés reproduits. Les couleurs d’onglet sont désormais fidèles (`#003366`, `#339966`, `#993300`) grâce au format `.xlsx`.
+- Les macros VBA du `.xlsm` (`TrierParNom`, `TrierParMoyenne`, `RecalculerRangs`) ne sont pas reproductibles dans une PWA sans backend ; les valeurs et formules sont néanmoins calculées à l’export.
+- `bookViews`, `calcPr fullCalcOnLoad="1"` et les trois sélections de volets figés sont ajoutés pour correspondre à la structure produite par Excel/openpyxl.
+- Les cellules couvertes par une fusion ne sont plus écrites deux fois, afin d’éviter un chevauchement invalide.
+
+## À noter
+- Après mise à jour de la PWA web, faire un **hard refresh** (Ctrl+F5) ou désactiver/réactiver le Service Worker dans DevTools pour charger immédiatement la version `v14`.
+- L’ancien fichier `.xls` doit être supprimé des téléchargements : le nouveau fichier s’appelle `classement-notes-....xlsx`.
+- Le mode hors ligne reste à valider manuellement dans le navigateur via DevTools > Network > Offline.
+- Validation syntaxique du 1er décembre 2026 : `tree-sitter-javascript` sur `app.js`, `db.js`, `exporters.js` et `sw.js` — aucune erreur de parsing.
+- Validation XLSX du 1er décembre 2026 : classeurs générés en barème /20 et /10 via Firefox headless, puis relus avec **openpyxl** (`data_only=False` et `True`) : 3 feuilles, formules `SUM`/`COUNT` non pondérées, en-têtes « Moyenne /20 » ou « Moyenne /10 », feuille `Configuration` cohérente, cas vide et cas sans notes valides.
+- Validation fonctionnelle du 1er décembre 2026 : test IndexedDB (10 assertions : ajout, conversion /10 ↔ /20, suppressions en cascade, purge) et test UI headless (20 assertions : absence des exports JSON/CSV/Texte, absence du coefficient, bascule de barème, libellés et bornes des champs synchronisés) — tous réussis.
+
+## Refonte UX du 1er décembre 2026
+- Accueil refondu en tableau de bord : en-tête, carte de synthèse avec barème, trois statistiques (moyenne de classe, meilleur élève, élève à suivre) et navigation par onglets.
+- Hiérarchie visuelle revue : titres, sections, états vides, boutons primaires/secondaires et messages toast homogènes ; palette et espacements cohérents sur tous les écrans.
+- Accessibilité : onglets `role="tab"` avec `aria-selected`/`aria-controls`, libellés associés aux champs, contrastes renforcés et respect de `[hidden]`.
+- Lisibilité et responsive : tableau à défilement horizontal sur mobile, grilles adaptatives, tailles de police et zones tactiles augmentées.
+- Le coefficient global a disparu ; chaque matière porte désormais son propre barème /10 ou /20.
+
+## Calcul de la moyenne /10 et nouveau logo (2 décembre 2026)
+- Chaque matière possède un barème (`scale` = 10 ou 20), choisi à la création et modifiable dans la liste des matières.
+- Moyenne d’une matière = moyenne simple de ses notes, sur son barème.
+- Moyenne générale = **somme des moyennes de matières ÷ somme des coefficients**, avec coefficient 2 pour une matière /20 et 1 pour une matière /10, puis **plafonnement à 10**. Exemple : 15/20 et 8/10 → (15 + 8) / (2 + 1) = 7,67/10.
+- Le changement de barème d’une matière convertit ses notes (ex. 15/20 → 7,5/10) dans une transaction IndexedDB.
+- Les matières créées avant cette évolution reçoivent automatiquement le barème global précédemment mémorisé (`ensureSubjectScales`).
+- Export Excel aligné : en-têtes de matières avec barème, colonne `Moyenne /10`, formule `MIN(10, SOMME(notes)/SOMME(coefficients))` basée sur `ISNUMBER`, feuille `Configuration` listant barème et coefficient par matière.
+- Nouveau logo « monogramme GN » (fond teal dégradé, soulignement menthe, coche) décliné en icône PWA 512/192, favicon, icônes Android legacy/ronde/adaptative et écrans de démarrage ; image de présentation Play Store et description mises à jour.
+
+## Build Android (APK portable)
+- Projet Capacitor 8.6.3 généré dans `/home/coulibaly/.cache/gdn-android/build/cap` (hors dépôt), avec JDK 21 et Android SDK Platform 36 / Build-Tools 36.0.0.
+- `minSdkVersion = 24` (Android 7.0), `targetSdkVersion = 36`, package `com.gdn.notes.offline`, libellé `Gestionnaire de Notes`, `versionCode = 5`, `versionName = 1.2.2`.
+- Icônes adaptive et splash régénérées depuis le nouveau logo ; toutes les ressources de la PWA sont embarquées dans `assets/public`.
+- Node n'étant pas disponible dans cet environnement, la synchronisation `www` → `android/app/src/main/assets/public` a été faite manuellement avant le build Gradle.
+- Plugin natif `GdnFilesPlugin` enregistré dans `MainActivity` : écrit les exports en base64 dans `Téléchargements` (MediaStore sur Android 10+, répertoire externe avant).
+- `./gradlew assembleDebug` : **BUILD SUCCESSFUL**.
+- APK : `apps/offline/dist/gestionnaire-notes.apk` (4,3 Mo), signature v2 valide (`apksigner verify`), 1 signataire.
+- Contrôles APK : `aapt dump badging` conforme, `index.html` et `js/exporters.js` bien présents dans `assets/public`, classe `GdnFilesPlugin` présente dans `classes6.dex`.
+- SHA-256 : `1913e6b398b4ea721aff542c46615f03d008fa8022289bc6c28d56f79efbd32b`.
+- Mise à jour UX du 1er décembre 2026 : interface modernisée, exports JSON/CSV/Texte retirés, coefficient remplacé par le barème /10 ou /20, cache Service Worker `v12`.
+- Retour UX du 3 décembre 2026 : restauration de l’interface précédente (thème teal), suppression des messages explicatifs barème/coefficient et des aides secondaires, cache Service Worker `v13`.
+- Page « À propos » du 3 décembre 2026 : photo de profil, nom, titre, ville et email du créateur, sans téléphone ni CV téléchargeable, cache Service Worker `v14`.
+- Non testé sur appareil/émulateur dans cet environnement : validation statique (build + analyse de l’APK) uniquement.
+
+## Build Play Store (AAB signé)
+- Keystore JKS dédié hors dépôt (`~/.cache/gdn-android/release-keystore.jks`), alias `gdn-upload`, certificat SHA-256 `4F:94:2D:B5:12:3C:CA:9E:1C:96:5A:AB:6A:88:CF:C2:97:A0:84:5B:31:C8:C2:39:B6:6E:05:7A:BD:D6:B6:9F`.
+- `signingConfigs.release` ajouté à `app/build.gradle` via `keystore.properties` (hors dépôt), `bundleRelease` et `assembleRelease` signés avec cette clé.
+- `android:allowBackup="false"` et schéma Capacitor `https` (`server.androidScheme`) ajoutés pour la conformité Play.
+- `WRITE_EXTERNAL_STORAGE` ajouté avec `maxSdkVersion="28"` et demandé à l’exécution par `GdnFilesPlugin` uniquement sur Android 7–9 ; Android 10+ utilise MediaStore sans permission.
+- `bundletool validate` : code de sortie `0`. `bundletool build-apks --mode=universal` : APK universel généré puis vérifié avec `apksigner`.
+- Artefacts copiés dans `apps/android/release/` avec `checksums.sha256` ; procédure complète dans `docs/play-store.md` et politique de confidentialité dans `docs/privacy-policy.md`.
+- Éléments de fiche Store générés : icône 512×512 et image de présentation 1024×500 dans `apps/android/store-listing/`. Les captures d’écran restent à prendre sur un appareil.
+- Aucune publication réelle effectuée : identifiants Play Console absents. Validation statique uniquement.
+
+- SHA-256 AAB : `1f02813350999b791bcac82c3d6e6ef94ebb56b25b5364d684ac906fb2530649`.
+- SHA-256 APK release : `5c11c0d5a0bb73f1fd089d0e62eda790389ae66b8b31463a0a697a818f72a693`.
+- SHA-256 APK universel : `bbe67e46fd1af9e4aa69fff76046fad9cdcfab434a76dfa1b32f8d312f587495`.

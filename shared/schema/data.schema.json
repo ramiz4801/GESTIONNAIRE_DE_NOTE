@@ -17,7 +17,11 @@
             "required": ["id", "name"],
             "properties": {
               "id": { "type": "integer" },
-              "name": { "type": "string" }
+              "name": { "type": "string" },
+              "average": {
+                "type": ["number", "null"],
+                "description": "Champ hérité de l'application online (moyenne non pondérée). Non utilisé lors d'un import."
+              }
             }
           }
         },
@@ -29,7 +33,17 @@
             "properties": {
               "id": { "type": "integer" },
               "name": { "type": "string" },
-              "coefficient": { "type": "number", "default": 1 }
+              "scale": {
+                "type": "integer",
+                "enum": [10, 20],
+                "default": 20,
+                "description": "Barème de la matière. Une matière /20 compte coefficient 2, une matière /10 coefficient 1 dans la moyenne générale sur 10."
+              },
+              "coefficient": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "Champ hérité, conservé pour l'interopérabilité. Dérivé du barème : 2 pour /20, 1 pour /10."
+              }
             }
           }
         },

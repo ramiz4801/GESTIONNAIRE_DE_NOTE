@@ -1,0 +1,23 @@
+Titre : Gestionnaire de Notes
+
+Description courte (58 caractères) :
+Saisissez vos notes et générez vos classements hors ligne.
+
+Description complète :
+Gestionnaire de Notes est une application simple et rapide pour saisir les notes de vos élèves et générer leurs classements, même sans connexion Internet.
+
+FONCTIONNALITÉS
+- Saisie des élèves, des matières et des notes.
+- Barème /10 ou /20 choisi pour chaque matière.
+- Moyenne générale toujours ramenée sur 10 : une matière /20 compte coefficient 2, une matière /10 coefficient 1, avec plafonnement à 10/10.
+- Calcul automatique des moyennes et des rangs.
+- Tableaux de résultats clairs, avec le barème rappelé dans chaque en-tête de matière.
+- Export XLSX structuré comme le modèle Exament_Classement (feuilles Notes, Résultats et Configuration, styles et formules conservés).
+- Fonctionnement 100 % hors ligne : toutes les ressources sont intégrées à l’application et les données restent sur votre appareil.
+
+LES EXPORTS SONT ENREGISTRÉS DANS LE DOSSIER « Téléchargements » D’ANDROID.
+
+L’application est destinée aux enseignants, aux élèves et à toute personne souhaitant gérer un petit jeu de notes sans serveur ni compte. Aucune donnée n’est collectée ni envoyée à un service externe.
+
+Catégorie suggérée : Éducation
+Mots-clés suggérés : notes, classement, moyenne, élèves, enseignant, hors ligne

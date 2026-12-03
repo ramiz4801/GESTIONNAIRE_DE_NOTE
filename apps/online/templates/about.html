@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}À propos · Gestionnaire de Notes{% endblock %}
+{% block content %}
+<section class="page-head">
+    <div>
+        <p class="eyebrow">À propos</p>
+        <h1>Le créateur</h1>
+    </div>
+</section>
+
+<section class="card about-card">
+    <img class="about-avatar"
+         src="{{ url_for('static', filename='img/profile.jpg') }}"
+         alt="Photo de Ramiz Bema Charaf Coulibaly"
+         width="112" height="112">
+    <div class="about-copy">
+        <h2>Ramiz Bema Charaf Coulibaly</h2>
+        <p class="about-role">Économiste · Analyste de données</p>
+        <p class="about-bio">Master I en Macroéconomie et Gestion du Développement à l’UCAO-UUB.</p>
+        <ul class="about-meta">
+            <li>Bobo-Dioulasso, Burkina Faso</li>
+            <li><a href="mailto:coulibalyramiz@gmail.com">coulibalyramiz@gmail.com</a></li>
+        </ul>
+    </div>
+</section>
+{% endblock %}

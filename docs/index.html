@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gestionnaire de Notes — Téléchargement Android</title>
+  <meta name="description" content="Téléchargez Gestionnaire de Notes pour Android. Une application hors ligne pour gérer les élèves, les matières, les notes et les classements.">
+  <meta name="theme-color" content="#0f766e">
+  <meta property="og:title" content="Gestionnaire de Notes — Android">
+  <meta property="og:description" content="Gérez les notes et les classements directement sur votre téléphone, sans internet.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://ramiz4801.github.io/GESTIONNAIRE_DE_NOTE/screenshot.png">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <style>
+    :root {
+      --teal: #0f766e;
+      --teal-dark: #115e59;
+      --teal-deep: #0b3f3a;
+      --mint: #d9f3ef;
+      --paper: #ffffff;
+      --bg: #f3f7f6;
+      --ink: #102a27;
+      --muted: #5c716e;
+      --line: #dbe7e4;
+      --shadow: 0 18px 50px rgba(15, 118, 110, 0.16);
+      --radius: 22px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 12% 0%, rgba(15, 118, 110, 0.12), transparent 32rem),
+        radial-gradient(circle at 88% 10%, rgba(15, 118, 110, 0.08), transparent 26rem),
+        var(--bg);
+      line-height: 1.6;
+    }
+    a { color: var(--teal-dark); }
+    a:focus-visible, .btn:focus-visible {
+      outline: 3px solid #f59e0b;
+      outline-offset: 3px;
+    }
+    .wrap { width: min(1100px, 92vw); margin: 0 auto; }
+
+    header.top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 22px 0;
+    }
+    .logo {
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
+      box-shadow: 0 8px 20px rgba(15, 118, 110, 0.22);
+    }
+    .brand { font-weight: 800; letter-spacing: -0.02em; }
+    .brand span { display: block; font-size: 0.75rem; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(280px, 0.95fr);
+      align-items: center;
+      gap: clamp(24px, 5vw, 64px);
+      padding: 24px 0 56px;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 16px;
+      padding: 7px 13px;
+      border: 1px solid #b9e6de;
+      border-radius: 999px;
+      background: #e9faf6;
+      color: var(--teal-dark);
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #10b981; }
+    h1 {
+      margin: 0;
+      font-size: clamp(2.3rem, 6vw, 4rem);
+      line-height: 1.03;
+      letter-spacing: -0.045em;
+    }
+    h1 em { font-style: normal; color: var(--teal); }
+    .lead {
+      max-width: 34rem;
+      margin: 18px 0 0;
+      color: var(--muted);
+      font-size: clamp(1rem, 2.2vw, 1.12rem);
+    }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 28px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 24px;
+      border-radius: 16px;
+      background: linear-gradient(145deg, #128b81, var(--teal-dark));
+      color: #fff;
+      font-size: 1.02rem;
+      font-weight: 800;
+      text-decoration: none;
+      box-shadow: 0 14px 30px rgba(15, 118, 110, 0.3);
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .btn:hover { transform: translateY(-2px); box-shadow: 0 20px 38px rgba(15, 118, 110, 0.34); }
+    .btn svg { flex: 0 0 auto; }
+    .link-quiet { font-size: 0.92rem; font-weight: 700; text-decoration: none; border-bottom: 1px solid #9ed8cf; }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 22px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    .meta li {
+      padding: 5px 11px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.86);
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+    .privacy { margin: 18px 0 0; color: var(--muted); font-size: 0.88rem; }
+
+    .phone {
+      position: relative;
+      justify-self: center;
+      width: min(310px, 80vw);
+      padding: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      border-radius: 42px;
+      background: linear-gradient(160deg, #1a2f2c, #0c1f1d);
+      box-shadow: 0 30px 70px rgba(9, 46, 42, 0.32), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+    .phone::before {
+      content: "";
+      position: absolute;
+      top: 20px;
+      left: 50%;
+      width: 74px;
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.22);
+      transform: translateX(-50%);
+    }
+    .phone img {
+      display: block;
+      width: 100%;
+      border-radius: 32px;
+    }
+
+    section { padding: 54px 0; }
+    section.alt {
+      background: rgba(255, 255, 255, 0.62);
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+    .section-head { max-width: 44rem; }
+    h2 {
+      margin: 0 0 8px;
+      font-size: clamp(1.5rem, 3.4vw, 2.15rem);
+      letter-spacing: -0.03em;
+    }
+    .section-head p { margin: 0; color: var(--muted); }
+
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 28px;
+    }
+    .step {
+      padding: 20px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--paper);
+      box-shadow: 0 8px 24px rgba(16, 42, 39, 0.05);
+    }
+    .step-num {
+      display: inline-grid;
+      place-items: center;
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: var(--mint);
+      color: var(--teal-dark);
+      font-weight: 900;
+    }
+    .step h3 { margin: 12px 0 4px; font-size: 1rem; }
+    .step p { margin: 0; color: var(--muted); font-size: 0.88rem; }
+
+    .note {
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+      margin-top: 22px;
+      padding: 16px 18px;
+      border: 1px solid #f0dca8;
+      border-radius: 16px;
+      background: #fffbeb;
+      color: #6b4e0a;
+      font-size: 0.9rem;
+    }
+    .note strong { color: #513b06; }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 26px;
+    }
+    .card {
+      padding: 20px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--paper);
+    }
+    .card h3 { margin: 0 0 6px; font-size: 1rem; }
+    .card p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+
+    .integrity { margin-top: 26px; }
+    .hash {
+      display: block;
+      margin-top: 8px;
+      padding: 12px 14px;
+      overflow-wrap: anywhere;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #f7fbfa;
+      color: var(--teal-deep);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.76rem;
+      line-height: 1.5;
+    }
+
+    footer {
+      padding: 34px 0 44px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 0.86rem;
+    }
+    footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: space-between; }
+
+    @media (max-width: 860px) {
+      .hero { grid-template-columns: 1fr; text-align: center; padding-top: 8px; }
+      .lead { margin-left: auto; margin-right: auto; }
+      .actions, .meta { justify-content: center; }
+      .phone { width: min(280px, 74vw); }
+      .steps, .cards { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 560px) {
+      .steps, .cards { grid-template-columns: 1fr; }
+      section { padding: 40px 0; }
+      .hero { padding-bottom: 40px; }
+      .btn { width: 100%; justify-content: center; }
+      .link-quiet { width: 100%; text-align: center; }
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --paper: #10201e;
+        --bg: #091513;
+        --ink: #e8f4f2;
+        --muted: #a7c0bc;
+        --line: #23413d;
+        --mint: #173d38;
+      }
+      body { background: radial-gradient(circle at 12% 0%, rgba(15, 118, 110, 0.2), transparent 32rem), var(--bg); }
+      .meta li { background: rgba(16, 32, 30, 0.88); }
+      section.alt { background: rgba(16, 32, 30, 0.5); }
+      .note { background: #2a2410; border-color: #5c4b1a; color: #f3d98a; }
+      .note strong { color: #ffe6a3; }
+      .hash { background: #0c1b19; }
+      .eyebrow { background: #10322e; border-color: #23544d; color: #9fe3d8; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .btn { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <img class="logo" src="icon-192.png" alt="" width="46" height="46">
+      <div class="brand">Gestionnaire de Notes<span>Application Android hors ligne</span></div>
+    </header>
+  </div>
+
+  <main>
+    <div class="wrap">
+      <section class="hero" aria-labelledby="titre">
+        <div>
+          <p class="eyebrow"><span class="dot"></span> Version 1.2.2 disponible</p>
+          <h1 id="titre">Vos notes,<br><em>simplement.</em></h1>
+          <p class="lead">Gérez vos élèves, vos matières, vos barèmes et vos classements directement sur votre téléphone. L’application fonctionne entièrement hors ligne.</p>
+          <div class="actions">
+            <a class="btn" href="https://github.com/ramiz4801/GESTIONNAIRE_DE_NOTE/releases/latest/download/Gestionnaire-de-Notes.apk">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              Télécharger l’application
+            </a>
+            <a class="link-quiet" href="https://github.com/ramiz4801/GESTIONNAIRE_DE_NOTE/releases/latest">Notes de version</a>
+          </div>
+          <ul class="meta">
+            <li>Android 7.0+</li>
+            <li>3,4 Mo</li>
+            <li>100 % hors ligne</li>
+            <li>Gratuit</li>
+          </ul>
+          <p class="privacy">Vos données restent sur votre téléphone. Aucun compte, aucun serveur, aucune télémétrie.</p>
+        </div>
+        <div class="phone">
+          <img src="screenshot.png" alt="Aperçu de l’application Gestionnaire de Notes sur Android" width="390" height="844" loading="eager">
+        </div>
+      </section>
+    </div>
+
+    <section class="alt" aria-labelledby="installation">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="installation">Installer en 4 étapes</h2>
+          <p>Le téléchargement se fait directement depuis GitHub, sans compte à créer.</p>
+        </div>
+        <div class="steps">
+          <article class="step">
+            <span class="step-num">1</span>
+            <h3>Télécharger</h3>
+            <p>Appuyez sur « Télécharger l’application » depuis votre téléphone.</p>
+          </article>
+          <article class="step">
+            <span class="step-num">2</span>
+            <h3>Ouvrir le fichier</h3>
+            <p>Ouvrez l’APK depuis les notifications ou le dossier « Téléchargements ».</p>
+          </article>
+          <article class="step">
+            <span class="step-num">3</span>
+            <h3>Autoriser</h3>
+            <p>Si Android le demande, autorisez l’installation depuis cette source.</p>
+          </article>
+          <article class="step">
+            <span class="step-num">4</span>
+            <h3>Installer</h3>
+            <p>Validez, puis ouvrez « Gestionnaire de Notes » depuis vos applications.</p>
+          </article>
+        </div>
+        <div class="note">
+          <span aria-hidden="true">⚠️</span>
+          <p><strong>Play Protect peut afficher un avertissement.</strong> C’est normal pour une application installée hors du Play Store. Choisissez « Installer quand même » pour continuer.</p>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="fonctionnalites">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="fonctionnalites">Ce que fait l’application</h2>
+          <p>Pensée pour une utilisation simple, en classe comme à la maison.</p>
+        </div>
+        <div class="cards">
+          <article class="card">
+            <h3>Notes sur 10 ou sur 20</h3>
+            <p>Chaque matière a son propre barème. Les notes sont converties automatiquement et la moyenne générale reste sur 10.</p>
+          </article>
+          <article class="card">
+            <h3>Classement immédiat</h3>
+            <p>Moyenne de classe, meilleur élève et élève à suivre sont recalculés à chaque note ajoutée.</p>
+          </article>
+          <article class="card">
+            <h3>Export Excel</h3>
+            <p>Exportez les notes et les résultats dans un classeur <code>.xlsx</code> compatible Excel et LibreOffice.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="alt" aria-labelledby="integrite">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="integrite">Vérifier le fichier</h2>
+          <p>Chaque version est signée avec la même clé. Vous pouvez contrôler l’empreinte SHA-256 du téléchargement.</p>
+        </div>
+        <div class="integrity">
+          <strong>SHA-256 de la version 1.2.2</strong>
+          <code class="hash">bbe67e46fd1af9e4aa69fff76046fad9cdcfab434a76dfa1b32f8d312f587495</code>
+          <p><a href="https://github.com/ramiz4801/GESTIONNAIRE_DE_NOTE/releases/latest/download/Gestionnaire-de-Notes.apk.sha256">Télécharger le fichier d’empreinte</a></p>
+        </div>
+        <h3 style="margin-top:28px">Mises à jour</h3>
+        <p style="margin:0;color:var(--muted)">Installez la nouvelle version par-dessus l’ancienne : vos données sont conservées. Ne désinstallez pas l’application avant la mise à jour.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>Gestionnaire de Notes · Ramiz Bema Charaf Coulibaly</span>
+      <span><a href="https://github.com/ramiz4801/GESTIONNAIRE_DE_NOTE">Code source</a> · <a href="mailto:coulibalyramiz@gmail.com">Contact</a></span>
+    </div>
+  </footer>
+</body>
+</html>

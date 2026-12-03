@@ -1,0 +1,54 @@
+name: Publier l'APK Android
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Release ${{ github.ref_name }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Préparer l'APK et l'empreinte
+        run: |
+          set -euo pipefail
+          cp apps/android/release/gestionnaire-notes-universal.apk Gestionnaire-de-Notes.apk
+          sha256sum Gestionnaire-de-Notes.apk > Gestionnaire-de-Notes.apk.sha256
+          cat Gestionnaire-de-Notes.apk.sha256
+
+      - name: Créer la Release GitHub
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "Gestionnaire de Notes ${{ github.ref_name }}"
+          body: |
+            ## Gestionnaire de Notes ${{ github.ref_name }}
+
+            Application Android hors ligne.
+
+            - **Téléchargement direct** : [Gestionnaire-de-Notes.apk](https://github.com/${{ github.repository }}/releases/latest/download/Gestionnaire-de-Notes.apk)
+            - **Empreinte SHA-256** : fichier `Gestionnaire-de-Notes.apk.sha256`
+            - **Configuration requise** : Android 7.0 ou supérieur
+            - **Taille** : environ 3,4 Mo
+
+            ### Installation
+
+            1. Téléchargez l'APK sur votre téléphone.
+            2. Ouvrez le fichier depuis les notifications ou le dossier « Téléchargements ».
+            3. Autorisez l'installation depuis cette source si Android le demande.
+            4. Si Play Protect affiche un avertissement, choisissez « Installer quand même ».
+
+            Vos données restent sur votre téléphone. Pour mettre à jour, installez la nouvelle version par-dessus l'ancienne.
+          files: |
+            Gestionnaire-de-Notes.apk
+            Gestionnaire-de-Notes.apk.sha256
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          draft: false
+          prerelease: false
