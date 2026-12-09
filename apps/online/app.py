@@ -226,11 +226,19 @@ def generate_plot(student_averages, students):
 def index():
     students = Student.query.order_by(Student.name).all()
     subjects = Subject.query.order_by(Subject.name).all()
-    grade_count = Grade.query.count()
+    grades = (
+        Grade.query
+        .join(Student, Grade.student_id == Student.id)
+        .join(Subject, Grade.subject_id == Subject.id)
+        .order_by(Student.name, Subject.name, Grade.id)
+        .all()
+    )
+    grade_count = len(grades)
     return render_template(
         "index.html",
         students=students,
         subjects=subjects,
+        grades=grades,
         grade_count=grade_count,
         active_page="index",
     )
@@ -251,6 +259,30 @@ def add_student():
     return redirect(url_for("index"))
 
 
+@app.route("/update_student", methods=["POST"])
+def update_student():
+    student_id = request.form.get("student_id", type=int)
+    name = (request.form.get("name") or "").strip()
+    student = Student.query.get(student_id) if student_id else None
+    if not student:
+        flash("Élève introuvable!", "error")
+        return redirect(url_for("index"))
+    if not name:
+        flash("Le nom de l'élève est requis!", "error")
+        return redirect(url_for("index"))
+    if len(name) > 100:
+        flash("Le nom de l'élève est trop long (100 caractères maximum).", "error")
+        return redirect(url_for("index"))
+    duplicate = Student.query.filter(Student.name == name, Student.id != student.id).first()
+    if duplicate:
+        flash(f"L'élève {name} existe déjà!", "error")
+        return redirect(url_for("index"))
+    student.name = name
+    db.session.commit()
+    flash("Nom de l'élève mis à jour!", "success")
+    return redirect(url_for("index"))
+
+
 @app.route("/add_subject", methods=["POST"])
 def add_subject():
     name = (request.form.get("name") or "").strip()
@@ -264,6 +296,30 @@ def add_subject():
     db.session.add(Subject(name=name, scale=scale))
     db.session.commit()
     flash(f"Matière {name} ajoutée avec succès (barème /{scale})!", "success")
+    return redirect(url_for("index"))
+
+
+@app.route("/update_subject", methods=["POST"])
+def update_subject():
+    subject_id = request.form.get("subject_id", type=int)
+    name = (request.form.get("name") or "").strip()
+    subject = Subject.query.get(subject_id) if subject_id else None
+    if not subject:
+        flash("Matière introuvable!", "error")
+        return redirect(url_for("index"))
+    if not name:
+        flash("Le nom de la matière est requis!", "error")
+        return redirect(url_for("index"))
+    if len(name) > 100:
+        flash("Le nom de la matière est trop long (100 caractères maximum).", "error")
+        return redirect(url_for("index"))
+    duplicate = Subject.query.filter(Subject.name == name, Subject.id != subject.id).first()
+    if duplicate:
+        flash(f"La matière {name} existe déjà!", "error")
+        return redirect(url_for("index"))
+    subject.name = name
+    db.session.commit()
+    flash("Nom de la matière mis à jour!", "success")
     return redirect(url_for("index"))
 
 
@@ -321,6 +377,46 @@ def add_grade():
         db.session.rollback()
         logger.exception("Erreur ajout note")
         flash(f"Erreur lors de l'ajout de la note: {e}", "error")
+    return redirect(url_for("index"))
+
+
+@app.route("/update_grade", methods=["POST"])
+def update_grade():
+    grade_id = request.form.get("grade_id", type=int)
+    value = request.form.get("value", type=float)
+    grade = Grade.query.get(grade_id) if grade_id else None
+    if not grade:
+        flash("Note introuvable!", "error")
+        return redirect(url_for("index"))
+    if value is None:
+        flash("La note est requise!", "error")
+        return redirect(url_for("index"))
+    max_scale = normalize_scale(grade.subject.scale)
+    if not 0 <= value <= max_scale:
+        flash(f"La note doit être comprise entre 0 et {max_scale} pour {grade.subject.name}!", "error")
+        return redirect(url_for("index"))
+    grade.value = value
+    recalc_student_average(grade.student)
+    db.session.commit()
+    flash("Note mise à jour!", "success")
+    return redirect(url_for("index"))
+
+
+@app.route("/delete_grade", methods=["POST"])
+def delete_grade():
+    grade_id = request.form.get("grade_id", type=int)
+    grade = Grade.query.get(grade_id) if grade_id else None
+    if not grade:
+        flash("Note introuvable!", "error")
+        return redirect(url_for("index"))
+    student = grade.student
+    subject_name = grade.subject.name
+    db.session.delete(grade)
+    db.session.flush()
+    if student:
+        recalc_student_average(student)
+    db.session.commit()
+    flash(f"Note de {student.name if student else 'l’élève'} en {subject_name} supprimée!", "success")
     return redirect(url_for("index"))
 
 

@@ -419,6 +419,42 @@ input:focus, select:focus {
 }
 .list li.empty { justify-content: center; color: var(--muted); font-style: italic; background: transparent; border-style: dashed; }
 .list .meta { color: var(--muted); font-size: 0.8rem; }
+.list-item { align-items: flex-start; }
+.list-edit { flex: 1; min-width: 0; }
+.list-edit > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  cursor: pointer;
+  list-style: none;
+}
+.list-edit > summary::-webkit-details-marker { display: none; }
+.list-main {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.edit-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.edit-form input[name="name"] { flex: 1 1 160px; min-width: 0; }
+.edit-form input[type="number"] { flex: 1 1 110px; min-width: 0; }
+.edit-form .btn { flex: 0 0 auto; }
+.subject-row .list-main { font-weight: 600; }
+.grade-row .list-main { font-weight: 600; }
+.grade-value {
+  flex: 0 0 auto;
+  color: var(--primary-strong);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.grades-list { max-height: 360px; }
 .subject-row > span {
   flex: 1;
   min-width: 0;
@@ -450,6 +486,8 @@ input:focus, select:focus {
   transition: background 0.16s ease, transform 0.16s ease;
 }
 .icon-btn:hover { background: #fecaca; transform: scale(1.04); }
+.icon-btn.edit { color: var(--primary-strong); background: var(--primary-soft); font-size: 0.85rem; }
+.icon-btn.edit:hover { background: #c7ebe5; }
 
 .table-card { overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-sm); }
 .table-wrap { overflow: auto; max-height: 60vh; }

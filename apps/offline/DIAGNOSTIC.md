@@ -36,7 +36,7 @@ Date : 2026-11-30
 - Les cellules couvertes par une fusion ne sont plus écrites deux fois, afin d’éviter un chevauchement invalide.
 
 ## À noter
-- Après mise à jour de la PWA web, faire un **hard refresh** (Ctrl+F5) ou désactiver/réactiver le Service Worker dans DevTools pour charger immédiatement la version `v14`.
+- Après mise à jour de la PWA web, faire un **hard refresh** (Ctrl+F5) ou désactiver/réactiver le Service Worker dans DevTools pour charger immédiatement la version `v15`.
 - L’ancien fichier `.xls` doit être supprimé des téléchargements : le nouveau fichier s’appelle `classement-notes-....xlsx`.
 - Le mode hors ligne reste à valider manuellement dans le navigateur via DevTools > Network > Offline.
 - Validation syntaxique du 1er décembre 2026 : `tree-sitter-javascript` sur `app.js`, `db.js`, `exporters.js` et `sw.js` — aucune erreur de parsing.
@@ -61,7 +61,7 @@ Date : 2026-11-30
 
 ## Build Android (APK portable)
 - Projet Capacitor 8.6.3 généré dans `/home/coulibaly/.cache/gdn-android/build/cap` (hors dépôt), avec JDK 21 et Android SDK Platform 36 / Build-Tools 36.0.0.
-- `minSdkVersion = 24` (Android 7.0), `targetSdkVersion = 36`, package `com.gdn.notes.offline`, libellé `Gestionnaire de Notes`, `versionCode = 5`, `versionName = 1.2.2`.
+- `minSdkVersion = 24` (Android 7.0), `targetSdkVersion = 36`, package `com.gdn.notes.offline`, libellé `Gestionnaire de Notes`, `versionCode = 6`, `versionName = 1.2.3`.
 - Icônes adaptive et splash régénérées depuis le nouveau logo ; toutes les ressources de la PWA sont embarquées dans `assets/public`.
 - Node n'étant pas disponible dans cet environnement, la synchronisation `www` → `android/app/src/main/assets/public` a été faite manuellement avant le build Gradle.
 - Plugin natif `GdnFilesPlugin` enregistré dans `MainActivity` : écrit les exports en base64 dans `Téléchargements` (MediaStore sur Android 10+, répertoire externe avant).
@@ -72,6 +72,7 @@ Date : 2026-11-30
 - Mise à jour UX du 1er décembre 2026 : interface modernisée, exports JSON/CSV/Texte retirés, coefficient remplacé par le barème /10 ou /20, cache Service Worker `v12`.
 - Retour UX du 3 décembre 2026 : restauration de l’interface précédente (thème teal), suppression des messages explicatifs barème/coefficient et des aides secondaires, cache Service Worker `v13`.
 - Page « À propos » du 3 décembre 2026 : photo de profil, nom, titre, ville et email du créateur, sans téléphone ni CV téléchargeable, cache Service Worker `v14`.
+- Correction des saisies du 9 décembre 2026 : renommage d’un élève ou d’une matière sans perdre ses notes, modification d’une note existante et suppression d’une note individuelle, avec recalcul immédiat des moyennes ; mêmes fonctions dans l’application web Flask. Cache Service Worker `v15`, version `1.2.3` (`versionCode` 6).
 - Non testé sur appareil/émulateur dans cet environnement : validation statique (build + analyse de l’APK) uniquement.
 
 ## Build Play Store (AAB signé)
@@ -84,6 +85,6 @@ Date : 2026-11-30
 - Éléments de fiche Store générés : icône 512×512 et image de présentation 1024×500 dans `apps/android/store-listing/`. Les captures d’écran restent à prendre sur un appareil.
 - Aucune publication réelle effectuée : identifiants Play Console absents. Validation statique uniquement.
 
-- SHA-256 AAB : `1f02813350999b791bcac82c3d6e6ef94ebb56b25b5364d684ac906fb2530649`.
-- SHA-256 APK release : `5c11c0d5a0bb73f1fd089d0e62eda790389ae66b8b31463a0a697a818f72a693`.
-- SHA-256 APK universel : `bbe67e46fd1af9e4aa69fff76046fad9cdcfab434a76dfa1b32f8d312f587495`.
+- SHA-256 AAB : `b9faa2c3ce2bbc4f1231a6f8699282f51b7e78a4e829e853c767698f50f1bee9`.
+- SHA-256 APK release : `2469b6cb409f38831d64d036328d0ca7d19a245dabef1565224abc4824951597`.
+- SHA-256 APK universel : `cbdfdf5173ce9bdb87d4765971085d3d3319b573a115f578a7e0ecbcfdcc6da3`.

@@ -516,6 +516,33 @@ body.dark-mode .btn-soft:hover { background: #1b4a45; }
 .list-main { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list .meta, .meta { color: var(--muted); font-size: 0.8rem; white-space: nowrap; }
 
+.list-item { align-items: flex-start; }
+.list-edit { flex: 1; min-width: 0; }
+.list-edit > summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    cursor: pointer;
+    list-style: none;
+}
+.list-edit > summary::-webkit-details-marker { display: none; }
+.edit-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.edit-form input[name="name"] { flex: 1 1 160px; min-width: 0; }
+.edit-form input[type="number"] { flex: 1 1 110px; min-width: 0; }
+.edit-form .btn { flex: 0 0 auto; }
+.icon-btn.edit { color: var(--primary-strong); background: var(--primary-soft); font-size: 0.85rem; }
+.icon-btn.edit:hover { background: #c7ebe5; }
+body.dark-mode .icon-btn.edit:hover { background: #1b4a45; }
+.grade-value {
+    flex: 0 0 auto;
+    color: var(--primary-strong);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.grades-list { max-height: 380px; }
+.grades-list .list-main .meta { font-weight: 400; }
+
 .scale-select {
     width: auto;
     min-height: 34px;

@@ -49,9 +49,19 @@
         </form>
         <ul class="list" id="studentsList">
             {% for student in students %}
-                <li>
-                    <span class="list-main">{{ student.name }}</span>
-                    <span class="meta">{{ "%.2f"|format(student.average) if student.average is not none else "—" }}/10</span>
+                <li class="list-item">
+                    <details class="list-edit">
+                        <summary>
+                            <span class="list-main">{{ student.name }}</span>
+                            <span class="meta">{{ "%.2f"|format(student.average) if student.average is not none else "—" }}/10</span>
+                            <span class="icon-btn edit" aria-hidden="true" title="Renommer">✎</span>
+                        </summary>
+                        <form action="{{ url_for('update_student') }}" method="POST" class="edit-form">
+                            <input type="hidden" name="student_id" value="{{ student.id }}">
+                            <input type="text" name="name" value="{{ student.name }}" maxlength="100" required aria-label="Nouveau nom pour {{ student.name }}">
+                            <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
+                        </form>
+                    </details>
                     <form action="{{ url_for('delete_student') }}" method="POST" class="inline-form">
                         <input type="hidden" name="student_id" value="{{ student.id }}">
                         <button type="submit" class="icon-btn" title="Supprimer {{ student.name }}" aria-label="Supprimer {{ student.name }}">✕</button>
@@ -80,8 +90,18 @@
         </form>
         <ul class="list" id="subjectsList">
             {% for subject in subjects %}
-                <li>
-                    <span class="list-main">{{ subject.name }}</span>
+                <li class="list-item subject-item">
+                    <details class="list-edit">
+                        <summary>
+                            <span class="list-main">{{ subject.name }}</span>
+                            <span class="icon-btn edit" aria-hidden="true" title="Renommer">✎</span>
+                        </summary>
+                        <form action="{{ url_for('update_subject') }}" method="POST" class="edit-form">
+                            <input type="hidden" name="subject_id" value="{{ subject.id }}">
+                            <input type="text" name="name" value="{{ subject.name }}" maxlength="100" required aria-label="Nouveau nom pour {{ subject.name }}">
+                            <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
+                        </form>
+                    </details>
                     <form action="{{ url_for('update_subject_scale') }}" method="POST" class="inline-form scale-form">
                         <input type="hidden" name="subject_id" value="{{ subject.id }}">
                         <select name="scale" class="scale-select" aria-label="Barème de {{ subject.name }}"
@@ -133,6 +153,38 @@
         </div>
         <button type="submit" class="btn btn-primary">Ajouter la note</button>
     </form>
+</section>
+
+<section class="card" id="gradesListCard">
+    <header class="card-head">
+        <h2>Notes enregistrées</h2>
+        <span class="badge">{{ grades|length }}</span>
+    </header>
+    <ul class="list grades-list">
+        {% for grade in grades %}
+            {% set scale = 10 if grade.subject.scale == 10 else 20 %}
+            <li class="list-item grade-item">
+                <details class="list-edit">
+                    <summary>
+                        <span class="list-main">{{ grade.student.name }} <span class="meta">· {{ grade.subject.name }}</span></span>
+                        <strong class="grade-value">{{ "%.2f"|format(grade.value) }} <span class="meta">/{{ scale }}</span></strong>
+                        <span class="icon-btn edit" aria-hidden="true" title="Modifier">✎</span>
+                    </summary>
+                    <form action="{{ url_for('update_grade') }}" method="POST" class="edit-form">
+                        <input type="hidden" name="grade_id" value="{{ grade.id }}">
+                        <input type="number" name="value" value="{{ grade.value }}" min="0" max="{{ scale }}" step="0.25" required inputmode="decimal" aria-label="Note de {{ grade.student.name }} en {{ grade.subject.name }} sur {{ scale }}">
+                        <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
+                    </form>
+                </details>
+                <form action="{{ url_for('delete_grade') }}" method="POST" class="inline-form" onsubmit="return confirm('Supprimer cette note ?')">
+                    <input type="hidden" name="grade_id" value="{{ grade.id }}">
+                    <button type="submit" class="icon-btn" title="Supprimer la note" aria-label="Supprimer la note de {{ grade.student.name }} en {{ grade.subject.name }}">✕</button>
+                </form>
+            </li>
+        {% else %}
+            <li class="empty">Aucune note enregistrée.</li>
+        {% endfor %}
+    </ul>
 </section>
 
 <script>

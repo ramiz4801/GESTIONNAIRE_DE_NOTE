@@ -167,11 +167,12 @@
     <section id="tab-grades" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-grades" hidden>
       <div class="section-head">
         <div>
-          <p class="eyebrow">Saisie rapide</p>
-          <h2>Ajouter une note</h2>
+          <p class="eyebrow">Saisie et correction</p>
+          <h2>Notes</h2>
         </div>
       </div>
       <div class="card form-card">
+        <h3>Ajouter une note</h3>
         <form id="gradeForm" class="grade-form">
           <div class="field">
             <label for="gradeStudent">Élève</label>
@@ -187,6 +188,13 @@
           </div>
           <button class="btn btn-primary grade-submit" type="submit">Enregistrer la note</button>
         </form>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h3>Notes enregistrées</h3>
+          <span id="gradesCount" class="count-badge">0</span>
+        </div>
+        <ul id="gradesList" class="list grades-list"></ul>
       </div>
     </section>
 

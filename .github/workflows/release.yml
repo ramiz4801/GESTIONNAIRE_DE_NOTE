@@ -37,6 +37,12 @@ jobs:
             - **Configuration requise** : Android 7.0 ou supérieur
             - **Taille** : environ 3,4 Mo
 
+            ### Nouveautés
+
+            - Renommer un élève ou une matière sans perdre ses notes.
+            - Modifier une note existante ou la supprimer individuellement.
+            - Recalcul automatique des moyennes et du classement après chaque correction.
+
             ### Installation
 
             1. Téléchargez l'APK sur votre téléphone.

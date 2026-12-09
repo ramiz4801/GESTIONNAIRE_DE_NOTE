@@ -8,6 +8,10 @@ import {
   deleteSubject,
   clearAll,
   updateSubjectScale,
+  updateStudent,
+  updateSubjectName,
+  updateGrade,
+  deleteGrade,
   ensureSubjectScales,
   convertSubjectGrades,
   normalizeScale,
@@ -138,8 +142,17 @@ function render() {
 
   $('studentsList').innerHTML = state.students.length
     ? state.students.map((student) => `
-        <li>
-          <span>${esc(student.name)}</span>
+        <li class="list-item">
+          <details class="list-edit">
+            <summary>
+              <span class="list-main">${esc(student.name)}</span>
+              <span class="icon-btn edit" aria-hidden="true" title="Renommer">✎</span>
+            </summary>
+            <form class="edit-form" data-save-student="${student.id}">
+              <input name="name" value="${esc(student.name)}" maxlength="100" required aria-label="Nouveau nom pour ${esc(student.name)}">
+              <button class="btn btn-primary btn-sm" type="submit">Enregistrer</button>
+            </form>
+          </details>
           <button class="icon-btn" type="button" data-del-student="${student.id}" aria-label="Supprimer ${esc(student.name)}" title="Supprimer">✕</button>
         </li>`).join('')
     : '<li class="empty">Aucun élève pour le moment.</li>';
@@ -148,8 +161,17 @@ function render() {
     ? state.subjects.map((subject) => {
         const scale = subjectScale(subject);
         return `
-        <li class="subject-row">
-          <span>${esc(subject.name)}</span>
+        <li class="subject-row list-item">
+          <details class="list-edit">
+            <summary>
+              <span class="list-main">${esc(subject.name)}</span>
+              <span class="icon-btn edit" aria-hidden="true" title="Renommer">✎</span>
+            </summary>
+            <form class="edit-form" data-save-subject="${subject.id}">
+              <input name="name" value="${esc(subject.name)}" maxlength="100" required aria-label="Nouveau nom pour ${esc(subject.name)}">
+              <button class="btn btn-primary btn-sm" type="submit">Enregistrer</button>
+            </form>
+          </details>
           <select class="scale-select" data-subject-scale="${subject.id}" aria-label="Barème de ${esc(subject.name)}">
             <option value="10"${scale === 10 ? ' selected' : ''}>/10</option>
             <option value="20"${scale === 20 ? ' selected' : ''}>/20</option>
@@ -158,6 +180,42 @@ function render() {
         </li>`;
       }).join('')
     : '<li class="empty">Aucune matière pour le moment.</li>';
+
+  const studentById = new Map(state.students.map((student) => [student.id, student]));
+  const subjectById = new Map(state.subjects.map((subject) => [subject.id, subject]));
+  const sortedGrades = [...state.grades].sort((a, b) => {
+    const studentA = studentById.get(a.student_id)?.name || '';
+    const studentB = studentById.get(b.student_id)?.name || '';
+    const byStudent = studentA.localeCompare(studentB, 'fr');
+    if (byStudent) return byStudent;
+    const subjectA = subjectById.get(a.subject_id)?.name || '';
+    const subjectB = subjectById.get(b.subject_id)?.name || '';
+    return subjectA.localeCompare(subjectB, 'fr') || a.id - b.id;
+  });
+  $('gradesCount').textContent = String(state.grades.length);
+  $('gradesList').innerHTML = sortedGrades.length
+    ? sortedGrades.map((grade) => {
+        const student = studentById.get(grade.student_id);
+        const subject = subjectById.get(grade.subject_id);
+        if (!student || !subject) return '';
+        const scale = subjectScale(subject);
+        return `
+        <li class="grade-row list-item">
+          <details class="list-edit">
+            <summary>
+              <span class="list-main">${esc(student.name)} <span class="meta">· ${esc(subject.name)}</span></span>
+              <strong class="grade-value">${Number(grade.value).toFixed(2)} <span class="meta">/${scale}</span></strong>
+              <span class="icon-btn edit" aria-hidden="true" title="Modifier">✎</span>
+            </summary>
+            <form class="edit-form" data-save-grade="${grade.id}">
+              <input name="value" type="number" min="0" max="${scale}" step="0.25" value="${Number(grade.value)}" required inputmode="decimal" aria-label="Note de ${esc(student.name)} en ${esc(subject.name)} sur ${scale}">
+              <button class="btn btn-primary btn-sm" type="submit">Enregistrer</button>
+            </form>
+          </details>
+          <button class="icon-btn" type="button" data-del-grade="${grade.id}" aria-label="Supprimer la note de ${esc(student.name)} en ${esc(subject.name)}" title="Supprimer">✕</button>
+        </li>`;
+      }).join('')
+    : '<li class="empty">Aucune note enregistrée.</li>';
 
   const headers = ['<th>Élève</th>']
     .concat(state.subjects.map((subject) => {
@@ -372,17 +430,107 @@ function bind() {
   $('search').addEventListener('input', render);
 
   document.body.addEventListener('click', async (event) => {
-    const deleteStudentId = event.target.getAttribute('data-del-student');
-    const deleteSubjectId = event.target.getAttribute('data-del-subject');
-    if (deleteStudentId && confirm('Supprimer cet élève et ses notes ?')) {
-      await deleteStudent(db, deleteStudentId);
+    const deleteStudentBtn = event.target.closest('[data-del-student]');
+    const deleteSubjectBtn = event.target.closest('[data-del-subject]');
+    const deleteGradeBtn = event.target.closest('[data-del-grade]');
+    if (deleteStudentBtn && confirm('Supprimer cet élève et ses notes ?')) {
+      await deleteStudent(db, deleteStudentBtn.getAttribute('data-del-student'));
       await refresh();
       msg('Élève supprimé.', 'ok');
     }
-    if (deleteSubjectId && confirm('Supprimer cette matière et ses notes ?')) {
-      await deleteSubject(db, deleteSubjectId);
+    if (deleteSubjectBtn && confirm('Supprimer cette matière et ses notes ?')) {
+      await deleteSubject(db, deleteSubjectBtn.getAttribute('data-del-subject'));
       await refresh();
       msg('Matière supprimée.', 'ok');
+    }
+    if (deleteGradeBtn) {
+      const gradeId = Number(deleteGradeBtn.getAttribute('data-del-grade'));
+      const grade = state.grades.find((item) => item.id === gradeId);
+      const student = grade && state.students.find((item) => item.id === grade.student_id);
+      const subject = grade && state.subjects.find((item) => item.id === grade.subject_id);
+      const label = student && subject ? `la note de ${student.name} en ${subject.name}` : 'cette note';
+      if (grade && confirm(`Supprimer ${label} ?`)) {
+        await deleteGrade(db, grade.id);
+        await refresh();
+        msg('Note supprimée.', 'ok');
+      }
+    }
+  });
+
+  document.body.addEventListener('submit', async (event) => {
+    const form = event.target;
+    const saveStudentId = form.getAttribute('data-save-student');
+    const saveSubjectId = form.getAttribute('data-save-subject');
+    const saveGradeId = form.getAttribute('data-save-grade');
+    if (!saveStudentId && !saveSubjectId && !saveGradeId) return;
+    event.preventDefault();
+
+    if (saveStudentId) {
+      const name = form.querySelector('input[name="name"]').value.trim();
+      if (!name) {
+        msg('Le nom ne peut pas être vide.', 'err');
+        return;
+      }
+      const duplicate = state.students.some((student) => (
+        student.id !== Number(saveStudentId) && student.name.trim().toLowerCase() === name.toLowerCase()
+      ));
+      if (duplicate) {
+        msg('Un élève porte déjà ce nom.', 'err');
+        return;
+      }
+      try {
+        await updateStudent(db, saveStudentId, name);
+        await refresh();
+        msg('Nom de l’élève mis à jour.', 'ok');
+      } catch (error) {
+        msg(`Impossible de renommer l’élève : ${error.message}`, 'err');
+      }
+      return;
+    }
+
+    if (saveSubjectId) {
+      const name = form.querySelector('input[name="name"]').value.trim();
+      if (!name) {
+        msg('Le nom de la matière ne peut pas être vide.', 'err');
+        return;
+      }
+      const duplicate = state.subjects.some((subject) => (
+        subject.id !== Number(saveSubjectId) && subject.name.trim().toLowerCase() === name.toLowerCase()
+      ));
+      if (duplicate) {
+        msg('Une matière porte déjà ce nom.', 'err');
+        return;
+      }
+      try {
+        await updateSubjectName(db, saveSubjectId, name);
+        await refresh();
+        msg('Nom de la matière mis à jour.', 'ok');
+      } catch (error) {
+        msg(`Impossible de renommer la matière : ${error.message}`, 'err');
+      }
+      return;
+    }
+
+    const gradeId = Number(saveGradeId);
+    const grade = state.grades.find((item) => item.id === gradeId);
+    if (!grade) {
+      msg('Note introuvable.', 'err');
+      return;
+    }
+    const subject = state.subjects.find((item) => item.id === grade.subject_id);
+    const max = subject ? subjectScale(subject) : state.defaultScale;
+    const raw = form.querySelector('input[name="value"]').value.replace(',', '.');
+    const value = Number.parseFloat(raw);
+    if (Number.isNaN(value) || value < 0 || value > max) {
+      msg(`La note doit être comprise entre 0 et ${max}.`, 'err');
+      return;
+    }
+    try {
+      await updateGrade(db, gradeId, value);
+      await refresh();
+      msg('Note mise à jour.', 'ok');
+    } catch (error) {
+      msg(`Impossible de modifier la note : ${error.message}`, 'err');
     }
   });
 

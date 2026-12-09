@@ -68,6 +68,36 @@ export async function addSubject(db, name, scale = 20) {
   await txDone(tx);
 }
 
+export async function updateStudent(db, id, name) {
+  const tx = db.transaction('students', 'readwrite');
+  const store = tx.objectStore('students');
+  const student = await reqp(store.get(Number(id)));
+  if (student) store.put({ ...student, name: name.trim() });
+  await txDone(tx);
+}
+
+export async function updateSubjectName(db, id, name) {
+  const tx = db.transaction('subjects', 'readwrite');
+  const store = tx.objectStore('subjects');
+  const subject = await reqp(store.get(Number(id)));
+  if (subject) store.put({ ...subject, name: name.trim() });
+  await txDone(tx);
+}
+
+export async function updateGrade(db, id, value) {
+  const tx = db.transaction('grades', 'readwrite');
+  const store = tx.objectStore('grades');
+  const grade = await reqp(store.get(Number(id)));
+  if (grade) store.put({ ...grade, value: Number(value) });
+  await txDone(tx);
+}
+
+export async function deleteGrade(db, id) {
+  const tx = db.transaction('grades', 'readwrite');
+  tx.objectStore('grades').delete(Number(id));
+  await txDone(tx);
+}
+
 export async function updateSubjectScale(db, id, scale) {
   const tx = db.transaction('subjects', 'readwrite');
   const store = tx.objectStore('subjects');
