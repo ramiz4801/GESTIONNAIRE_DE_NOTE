@@ -35,13 +35,16 @@ jobs:
             - **Téléchargement direct** : [Gestionnaire-de-Notes.apk](https://github.com/${{ github.repository }}/releases/latest/download/Gestionnaire-de-Notes.apk)
             - **Empreinte SHA-256** : fichier `Gestionnaire-de-Notes.apk.sha256`
             - **Configuration requise** : Android 7.0 ou supérieur
-            - **Taille** : environ 3,4 Mo
+            - **Taille** : environ 3,5 Mo
 
             ### Nouveautés
 
-            - Renommer un élève ou une matière sans perdre ses notes.
-            - Modifier une note existante ou la supprimer individuellement.
-            - Recalcul automatique des moyennes et du classement après chaque correction.
+            - Organisation des élèves par classe, avec CP1 à CM2 par défaut et classes personnalisables.
+            - Sélecteur d’année scolaire et données séparées par année.
+            - Fiche élève enrichie : sexe, date de naissance et observations facultatifs.
+            - Statistiques et classements par classe ou pour toute l’école.
+            - Export Excel avec la classe, l’année et les informations de l’élève.
+            - Les élèves existants sont conservés et placés dans la classe « Non affecté » lors de la mise à jour.
 
             ### Installation
 

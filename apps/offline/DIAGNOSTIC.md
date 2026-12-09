@@ -30,13 +30,13 @@ Date : 2026-11-30
 - Le fichier de référence contient 3 feuilles : `Notes`, `Résultats`, `Configuration`, avec colonnes `N°`, `Noms & Prénoms`, `Date de Naissance`, `Sexe`, matières, `Total`, `Moyenne`, `Rang`, `Observation`.
 - L’export Excel offline a été refait pour produire ces 3 feuilles, avec titres fusionnés, avertissement lecture seule, classement par moyenne décroissante et formules `Total`/`Moyenne`.
 - **Style repris du modèle** : police Arial 11, en-têtes bleu `#2E75B6`, `Total` bleu foncé `#1F4E79`, `Moyenne` vert `#375623`, `Rang` orange `#C55A11`, bordures fines blanches sur en-têtes et `#B8CCE4` sur les données, remplissages alternés (`#FFFFFF` / `#DEEAF1`), colonnes calculées colorées (`#BDD7EE`/`#A9C4E0`, `#E2EFDA`/`#C6E0B4`, `#FCE4D6`/`#F4B084`), notes d’aide Arial 9 sur fond vert clair.
-- Hauteurs de lignes, largeurs de colonnes, volets figés (`C3`, `E7`) et libellés fusionnés reproduits. Les couleurs d’onglet sont désormais fidèles (`#003366`, `#339966`, `#993300`) grâce au format `.xlsx`.
+- Hauteurs de lignes, largeurs de colonnes, volets figés (`D3`, `F7`) et libellés fusionnés reproduits. Les couleurs d’onglet sont désormais fidèles (`#003366`, `#339966`, `#993300`) grâce au format `.xlsx`.
 - Les macros VBA du `.xlsm` (`TrierParNom`, `TrierParMoyenne`, `RecalculerRangs`) ne sont pas reproductibles dans une PWA sans backend ; les valeurs et formules sont néanmoins calculées à l’export.
 - `bookViews`, `calcPr fullCalcOnLoad="1"` et les trois sélections de volets figés sont ajoutés pour correspondre à la structure produite par Excel/openpyxl.
 - Les cellules couvertes par une fusion ne sont plus écrites deux fois, afin d’éviter un chevauchement invalide.
 
 ## À noter
-- Après mise à jour de la PWA web, faire un **hard refresh** (Ctrl+F5) ou désactiver/réactiver le Service Worker dans DevTools pour charger immédiatement la version `v15`.
+- Après mise à jour de la PWA web, faire un **hard refresh** (Ctrl+F5) ou désactiver/réactiver le Service Worker dans DevTools pour charger immédiatement la version `v16`.
 - L’ancien fichier `.xls` doit être supprimé des téléchargements : le nouveau fichier s’appelle `classement-notes-....xlsx`.
 - Le mode hors ligne reste à valider manuellement dans le navigateur via DevTools > Network > Offline.
 - Validation syntaxique du 1er décembre 2026 : `tree-sitter-javascript` sur `app.js`, `db.js`, `exporters.js` et `sw.js` — aucune erreur de parsing.
@@ -61,7 +61,7 @@ Date : 2026-11-30
 
 ## Build Android (APK portable)
 - Projet Capacitor 8.6.3 généré dans `/home/coulibaly/.cache/gdn-android/build/cap` (hors dépôt), avec JDK 21 et Android SDK Platform 36 / Build-Tools 36.0.0.
-- `minSdkVersion = 24` (Android 7.0), `targetSdkVersion = 36`, package `com.gdn.notes.offline`, libellé `Gestionnaire de Notes`, `versionCode = 6`, `versionName = 1.2.3`.
+- `minSdkVersion = 24` (Android 7.0), `targetSdkVersion = 36`, package `com.gdn.notes.offline`, libellé `Gestionnaire de Notes`, `versionCode = 7`, `versionName = 1.3.0`.
 - Icônes adaptive et splash régénérées depuis le nouveau logo ; toutes les ressources de la PWA sont embarquées dans `assets/public`.
 - Node n'étant pas disponible dans cet environnement, la synchronisation `www` → `android/app/src/main/assets/public` a été faite manuellement avant le build Gradle.
 - Plugin natif `GdnFilesPlugin` enregistré dans `MainActivity` : écrit les exports en base64 dans `Téléchargements` (MediaStore sur Android 10+, répertoire externe avant).
@@ -73,6 +73,18 @@ Date : 2026-11-30
 - Retour UX du 3 décembre 2026 : restauration de l’interface précédente (thème teal), suppression des messages explicatifs barème/coefficient et des aides secondaires, cache Service Worker `v13`.
 - Page « À propos » du 3 décembre 2026 : photo de profil, nom, titre, ville et email du créateur, sans téléphone ni CV téléchargeable, cache Service Worker `v14`.
 - Correction des saisies du 9 décembre 2026 : renommage d’un élève ou d’une matière sans perdre ses notes, modification d’une note existante et suppression d’une note individuelle, avec recalcul immédiat des moyennes ; mêmes fonctions dans l’application web Flask. Cache Service Worker `v15`, version `1.2.3` (`versionCode` 6).
+- Organisation par classe et par année scolaire du 9 décembre 2026 : IndexedDB `v2` avec magasins `classes` et `settings`, migration automatique des élèves existants vers la classe « Non affecté » et l’année en cours, six classes par défaut (CP1 à CM2), filtre et navigation par classe, synthèse par classe et pour toute l’école, sélecteur d’année active, création/suppression d’années, champs facultatifs sexe/date de naissance/observations dans la fiche élève et export Excel enrichi (classe, année, portée). Cache Service Worker `v16`, version `1.3.0` (`versionCode` 7).
+
+## Organisation par classe et année scolaire (9 décembre 2026)
+- Schéma IndexedDB passé en version 2 : nouveaux magasins `classes` et `settings`, index `class_id`, `school_year` et `class_year` sur `students`.
+- Migration sans perte : les élèves créés avant cette version reçoivent la classe `Non affecté` (identifiant 7), l’année scolaire en cours, et les champs `sex`, `birthdate`, `notes` vides.
+- Classes par défaut : CP1, CP2, CE1, CE2, CM1, CM2, plus `Non affecté` pour les données historiques. Ajout, renommage et suppression disponibles ; une classe contenant encore des élèves ne peut pas être supprimée.
+- Années scolaires : calcul de septembre à août, sélecteur dans l’en-tête, données d’élèves filtrées par année active, création (`AAAA-AAAA`) et suppression d’une année vide. Les classes et les matières sont communes à toute l’école.
+- Interface : barre d’année, pastilles de classes avec effectifs, liste et formulaire d’élève filtrés par classe, tableau de résultats avec colonne Classe, synthèse par classe et pour toute l’école, fiches élèves modifiables avec sexe, date de naissance et observations.
+- Calculs : moyennes et rangs recalculés sur la portée sélectionnée (classe ou école) ; le classement d’une classe est local à cette classe. Les coefficients et le plafonnement à 10/10 sont inchangés.
+- Performance : index des notes construit une seule fois par calcul (`Map` élève/matière) et statistiques de classe dérivées des statistiques annuelles ; seul l’onglet actif est rendu et la liste des notes est paginée par 100 avec recherche dédiée. Essai de charge : 300 élèves et 3000 notes affichés en environ 1 s (résultats) et 3 s (onglet élèves) dans Firefox headless.
+- Export Excel : colonne Classe, date de naissance, sexe et observations renseignés ; titre avec la portée et l’année ; feuille Configuration avec année, portée, nombre d’élèves et de matières. Le nom du fichier inclut la classe et l’année.
+- Tests du 9 décembre 2026 : migration d’une base v1 (8 assertions) et parcours UI/IndexedDB dans Firefox headless avec export réel (46 assertions) — classes, filtres, moyennes, rangs, synthèse, édition, suppression de note, renommage de classe, suppression protégée, changement d’année, persistance après rechargement et classeurs Excel école/classe relus par analyse XML. Tous réussis.
 - Non testé sur appareil/émulateur dans cet environnement : validation statique (build + analyse de l’APK) uniquement.
 
 ## Build Play Store (AAB signé)
@@ -85,6 +97,7 @@ Date : 2026-11-30
 - Éléments de fiche Store générés : icône 512×512 et image de présentation 1024×500 dans `apps/android/store-listing/`. Les captures d’écran restent à prendre sur un appareil.
 - Aucune publication réelle effectuée : identifiants Play Console absents. Validation statique uniquement.
 
-- SHA-256 AAB : `b9faa2c3ce2bbc4f1231a6f8699282f51b7e78a4e829e853c767698f50f1bee9`.
-- SHA-256 APK release : `2469b6cb409f38831d64d036328d0ca7d19a245dabef1565224abc4824951597`.
-- SHA-256 APK universel : `cbdfdf5173ce9bdb87d4765971085d3d3319b573a115f578a7e0ecbcfdcc6da3`.
+- Build 1.3.0 du 9 décembre 2026 : `bundleRelease` et `assembleRelease` réussis avec `versionCode` 7, APK universel regénéré par `bundletool` et signature `gdn-upload` vérifiée (`apksigner`), `aapt dump badging` conforme (`1.3.0`, code 7).
+- SHA-256 AAB : `0982ffe47e82a23884d00dee4b5ae6033babb16080dc2fe0f23815f4ab158c95`.
+- SHA-256 APK release : `2f8dea9a5158107cc28acb6edccec427ddae680c5d142fb87d79a6dbe240ff14`.
+- SHA-256 APK universel : `7613b1364baf56c985d4ce05e2a9382eef79834d014d257a85264549626f7075`.

@@ -4,13 +4,13 @@
 
 - **Page de téléchargement** : <https://ramiz4801.github.io/GESTIONNAIRE_DE_NOTE/>
 - **Lien direct stable** : <https://github.com/ramiz4801/GESTIONNAIRE_DE_NOTE/releases/latest/download/Gestionnaire-de-Notes.apk>
-- **Dernière version** : 1.2.3 (`versionCode` 6), Android 7.0 (API 24) ou supérieur, environ 3,4 Mo.
+- **Dernière version** : 1.3.0 (`versionCode` 7), Android 7.0 (API 24) ou supérieur, environ 3,5 Mo.
 - **Fichier source dans le dépôt** : `apps/android/release/gestionnaire-notes-universal.apk`.
 
-Empreinte SHA-256 de la version 1.2.3 :
+Empreinte SHA-256 de la version 1.3.0 :
 
 ```text
-cbdfdf5173ce9bdb87d4765971085d3d3319b573a115f578a7e0ecbcfdcc6da3
+7613b1364baf56c985d4ce05e2a9382eef79834d014d257a85264549626f7075
 ```
 
 ## Principe
@@ -20,7 +20,7 @@ L’APK est un conteneur **Capacitor** qui embarque intégralement la PWA offlin
 - aucune connexion réseau n’est nécessaire après l’installation ;
 - les données sont stockées dans IndexedDB, dans le stockage privé de l’application ;
 - le bouton d’export Excel (`.xlsx`) écrit directement dans le dossier `Téléchargements` d’Android via un petit plugin natif `GdnFiles` (permission demandée uniquement sur Android 7–9) ;
-- le Service Worker est désactivé dans l’APK (les fichiers sont déjà embarqués, cela évite de servir d’anciennes versions en cache) et reste actif dans la version PWA web (`gdn-offline-v15`) ;
+- le Service Worker est désactivé dans l’APK (les fichiers sont déjà embarqués, cela évite de servir d’anciennes versions en cache) et reste actif dans la version PWA web (`gdn-offline-v16`) ;
 - si l’utilisateur refuse la permission de stockage sur Android 7–9, l’export affiche une erreur explicite au lieu de prétendre que le fichier a été généré.
 
 ## Installation sur Android
@@ -51,8 +51,8 @@ L’APK distribué est l’**APK universel signé avec la clé release** (`gdn-u
 5. Créer et pousser un tag :
 
    ```bash
-   git tag -a v1.2.3 -m "Gestionnaire de Notes 1.2.3"
-   git push origin v1.2.3
+   git tag -a v1.3.0 -m "Gestionnaire de Notes 1.3.0"
+   git push origin v1.3.0
    ```
 
 6. Le workflow `.github/workflows/release.yml` crée automatiquement la Release GitHub, renomme l’APK en `Gestionnaire-de-Notes.apk` et joint son empreinte SHA-256.

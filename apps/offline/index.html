@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0f766e">
-  <meta name="description" content="Gestionnaire de notes hors ligne : élèves, matières, notes et classements.">
+  <meta name="description" content="Gestionnaire de notes hors ligne pour l’école primaire : classes, élèves, notes, moyennes et classements.">
   <link rel="icon" href="favicon.ico" sizes="any">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <title>Gestionnaire de Notes</title>
@@ -27,11 +27,19 @@
   </header>
 
   <main class="app-shell">
+    <div class="school-bar">
+      <label class="year-field" for="schoolYearSelect">
+        <span>Année scolaire</span>
+        <select id="schoolYearSelect" aria-label="Année scolaire active"></select>
+      </label>
+      <span id="scopeSummary" class="scope-summary">Toute l’école</span>
+    </div>
+
     <section class="hero" aria-labelledby="heroTitle">
       <div class="hero-copy">
-        <p class="eyebrow">Tableau de bord</p>
-        <h1 id="heroTitle">Vos notes, simplement.</h1>
-        <p class="hero-text">Gérez vos élèves, vos matières et vos résultats. Vos données restent privées sur cet appareil.</p>
+        <p class="eyebrow">École primaire · tableau de bord</p>
+        <h1 id="heroTitle">Votre école, simplement.</h1>
+        <p class="hero-text">Organisez les élèves par classe, suivez les résultats de chaque niveau et gardez l’ensemble de l’école sous contrôle. Vos données restent privées sur cet appareil.</p>
         <div class="hero-actions">
           <button class="btn btn-primary" type="button" data-go-tab="grades">Ajouter une note</button>
           <button class="btn btn-soft" type="button" data-go-tab="students">Gérer les élèves</button>
@@ -47,9 +55,13 @@
       </div>
     </section>
 
+    <nav class="class-nav" aria-label="Filtrer par classe">
+      <div id="classChips" class="class-chips"></div>
+    </nav>
+
     <section class="stats-grid" aria-label="Aperçu des résultats">
       <article class="stat-card">
-        <span class="stat-label">Moyenne de classe</span>
+        <span id="statClassLabel" class="stat-label">Moyenne de l’école</span>
         <strong id="statClass" class="stat-value">—</strong>
         <span class="stat-suffix">/10</span>
       </article>
@@ -99,9 +111,23 @@
         <div class="table-wrap">
           <table>
             <thead>
-              <tr id="theadRow"><th>Élève</th><th class="num">Moyenne /10</th></tr>
+              <tr id="theadRow"><th>Élève</th><th>Classe</th><th class="num">Moyenne /10</th><th class="num">Rang</th></tr>
             </thead>
             <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h3>Synthèse par classe</h3>
+          <span id="classSummaryYear" class="badge">—</span>
+        </div>
+        <div class="table-wrap summary-table-wrap">
+          <table class="summary-table">
+            <thead>
+              <tr><th>Classe</th><th class="num">Effectif</th><th class="num">Moyenne</th><th>Meilleur élève</th></tr>
+            </thead>
+            <tbody id="classSummaryBody"></tbody>
           </table>
         </div>
       </div>
@@ -117,9 +143,35 @@
       <div class="grid2">
         <div class="card">
           <h3>Ajouter un élève</h3>
-          <form id="studentForm" class="stack">
-            <label for="studentName">Nom et prénom</label>
-            <input id="studentName" name="studentName" placeholder="Ex. Aminata Traoré" autocomplete="off" required>
+          <form id="studentForm" class="stack student-form">
+            <div class="form-grid">
+              <div class="field">
+                <label for="studentName">Nom et prénom</label>
+                <input id="studentName" name="studentName" placeholder="Ex. Aminata Traoré" autocomplete="off" required>
+              </div>
+              <div class="field">
+                <label for="studentClass">Classe</label>
+                <select id="studentClass" name="studentClass" required></select>
+              </div>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="studentSex">Sexe</label>
+                <select id="studentSex" name="studentSex">
+                  <option value="">Non précisé</option>
+                  <option value="F">Fille</option>
+                  <option value="M">Garçon</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="studentBirthdate">Date de naissance</label>
+                <input id="studentBirthdate" name="studentBirthdate" type="date">
+              </div>
+            </div>
+            <div class="field">
+              <label for="studentNotes">Observations</label>
+              <textarea id="studentNotes" name="studentNotes" rows="2" maxlength="500" placeholder="Facultatif : suivi, remarques…"></textarea>
+            </div>
             <button class="btn btn-primary" type="submit">Ajouter l’élève</button>
           </form>
         </div>
@@ -194,7 +246,12 @@
           <h3>Notes enregistrées</h3>
           <span id="gradesCount" class="count-badge">0</span>
         </div>
+        <label class="search-field grade-search">
+          <span class="sr-only">Rechercher une note</span>
+          <input id="gradeSearch" type="search" placeholder="Rechercher un élève ou une matière…" autocomplete="off">
+        </label>
         <ul id="gradesList" class="list grades-list"></ul>
+        <div id="gradesPager" class="pager" aria-live="polite"></div>
       </div>
     </section>
 
@@ -208,16 +265,41 @@
       <div class="grid2">
         <div class="card">
           <h3>Exporter les résultats</h3>
-          <p class="card-text">Générez un classeur Excel avec les feuilles Notes, Résultats et Configuration.</p>
+          <p class="card-text">Générez un classeur Excel pour la classe sélectionnée ou toute l’école, avec les feuilles Notes, Résultats et Configuration.</p>
           <button id="exportExcelBtn" class="btn btn-primary" type="button">Exporter Excel (.xlsx)</button>
         </div>
         <div class="card">
           <h3>Outils</h3>
-          <p class="card-text">Chargez un jeu de démonstration ou repartez de zéro.</p>
+          <p class="card-text">Chargez un jeu de démonstration ou repartez de zéro. Les classes et les années scolaires sont conservées.</p>
           <div class="stack-sm">
             <button id="seedBtn" class="btn btn-soft" type="button">Charger la démonstration</button>
-            <button id="resetBtn" class="btn btn-danger" type="button">Réinitialiser toutes les données</button>
+            <button id="resetBtn" class="btn btn-danger" type="button">Réinitialiser élèves, matières et notes</button>
           </div>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <div class="card-head">
+            <h3>Classes</h3>
+            <span id="classesCount" class="count-badge">0</span>
+          </div>
+          <p class="card-text">Ajoutez, renommez ou supprimez les classes de l’école. Une classe contenant des élèves ne peut pas être supprimée.</p>
+          <form id="classForm" class="inline-add">
+            <input id="className" name="className" placeholder="Ex. CP1" maxlength="30" required aria-label="Nom de la nouvelle classe">
+            <button class="btn btn-primary" type="submit">Ajouter</button>
+          </form>
+          <ul id="classesList" class="list"></ul>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h3>Années scolaires</h3>
+          </div>
+          <p class="card-text">Chaque année possède ses propres élèves. Les classes et les matières sont communes à toute l’école.</p>
+          <form id="yearForm" class="inline-add">
+            <input id="newYear" name="newYear" placeholder="2027-2028" pattern="[0-9]{4}-[0-9]{4}" maxlength="9" required aria-label="Nouvelle année scolaire">
+            <button class="btn btn-primary" type="submit">Créer</button>
+          </form>
+          <ul id="yearsList" class="list"></ul>
         </div>
       </div>
       <div class="privacy-note">

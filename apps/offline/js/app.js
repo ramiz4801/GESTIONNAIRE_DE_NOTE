@@ -1,6 +1,7 @@
 import {
   openDB,
   getAllData,
+  ensureSchoolSettings,
   addStudent,
   addSubject,
   addGrade,
@@ -15,18 +16,40 @@ import {
   ensureSubjectScales,
   convertSubjectGrades,
   normalizeScale,
+  addClass,
+  renameClass,
+  deleteClass,
+  setActiveSchoolYear,
+  addSchoolYear,
+  deleteSchoolYear,
+  currentSchoolYear,
+  UNASSIGNED_CLASS_ID,
 } from './db.js';
 import { exportResultsExcel } from './exporters.js';
 
 const SCALE_KEY = 'gdn-scale';
 const DEFAULT_SCALE_KEY = 'gdn-default-scale';
+const CLASS_FILTER_KEY = 'gdn-class-filter';
+const GRADES_PAGE_SIZE = 100;
 const TABS = ['results', 'students', 'subjects', 'grades', 'data', 'about'];
 
 let db;
-let state = { students: [], subjects: [], grades: [], defaultScale: 20 };
+let state = {
+  students: [],
+  subjects: [],
+  grades: [],
+  classes: [],
+  settings: {},
+  defaultScale: 20,
+  activeYear: '',
+  classFilter: 'all',
+};
 let deferredPrompt = null;
 let toastTimer = null;
 let toastHideTimer = null;
+let activeTab = 'results';
+let appReady = false;
+let gradePage = 1;
 
 const $ = (id) => document.getElementById(id);
 
@@ -40,8 +63,63 @@ function getStoredDefaultScale() {
   }
 }
 
+function getStoredClassFilter() {
+  try {
+    return localStorage.getItem(CLASS_FILTER_KEY) || 'all';
+  } catch (_) {
+    return 'all';
+  }
+}
+
+function storeClassFilter(value) {
+  try {
+    localStorage.setItem(CLASS_FILTER_KEY, value);
+  } catch (_) {
+    // Stockage local indisponible : le filtre reste valable pour la session.
+  }
+}
+
 function subjectScale(subject, data = state) {
   return normalizeScale(subject.scale || data.defaultScale);
+}
+
+function studentYear(student) {
+  return student.school_year || state.activeYear;
+}
+
+function classOf(student, data = state) {
+  return data.classes.find((item) => item.id === Number(student.class_id));
+}
+
+function classNameOf(student, data = state) {
+  return classOf(student, data)?.name || 'Non affecté';
+}
+
+function classNameById(id, data = state) {
+  return data.classes.find((item) => item.id === Number(id))?.name || 'Non affecté';
+}
+
+function yearStudentsOf(data = state) {
+  return data.students.filter((student) => studentYear(student) === data.activeYear);
+}
+
+function scopedStudentsOf(data = state) {
+  const students = yearStudentsOf(data);
+  if (data.classFilter === 'all') return students;
+  return students.filter((student) => Number(student.class_id) === Number(data.classFilter));
+}
+
+function sexLabel(value) {
+  if (value === 'F') return 'Fille';
+  if (value === 'M') return 'Garçon';
+  return '';
+}
+
+function formatBirthdate(value) {
+  if (!value) return '';
+  const parts = String(value).split('-');
+  if (parts.length !== 3) return value;
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
 }
 
 function msg(text, type = '') {
@@ -58,19 +136,33 @@ function msg(text, type = '') {
   }, 3800);
 }
 
-function compute(data) {
+function buildGradeIndex(grades) {
+  const index = new Map();
+  for (const grade of grades) {
+    const key = `${Number(grade.student_id)}|${Number(grade.subject_id)}`;
+    let bucket = index.get(key);
+    if (!bucket) {
+      bucket = { sum: 0, count: 0 };
+      index.set(key, bucket);
+    }
+    bucket.sum += Number(grade.value);
+    bucket.count += 1;
+  }
+  return index;
+}
+
+function compute(data, students = data.students) {
+  const gradeIndex = buildGradeIndex(data.grades);
   const studentStats = {};
-  for (const student of data.students) {
+  for (const student of students) {
     let sum = 0;
     let coefficient = 0;
     const perSubject = {};
     const perSubjectScale = {};
     for (const subject of data.subjects) {
-      const grades = data.grades
-        .filter((g) => g.student_id === student.id && g.subject_id === subject.id)
-        .map((g) => Number(g.value));
-      if (grades.length) {
-        const average = grades.reduce((total, value) => total + value, 0) / grades.length;
+      const bucket = gradeIndex.get(`${Number(student.id)}|${Number(subject.id)}`);
+      if (bucket && bucket.count) {
+        const average = bucket.sum / bucket.count;
         const scale = subjectScale(subject, data);
         perSubject[subject.id] = average;
         perSubjectScale[subject.id] = scale;
@@ -86,20 +178,42 @@ function compute(data) {
     };
   }
 
-  const averages = data.students
+  const averages = students
     .map((student) => ({ student, average: studentStats[student.id].average }))
-    .filter((entry) => entry.average !== null);
+    .filter((entry) => entry.average !== null)
+    .sort((a, b) => b.average - a.average || a.student.name.localeCompare(b.student.name, 'fr'));
+
+  const ranks = {};
+  averages.forEach((entry, index) => {
+    const previous = averages[index - 1];
+    ranks[entry.student.id] = previous && Math.abs(previous.average - entry.average) < 0.0001
+      ? ranks[previous.student.id]
+      : index + 1;
+  });
+
   const classAvg = averages.length
     ? averages.reduce((sum, entry) => sum + entry.average, 0) / averages.length
     : null;
-  const best = averages.length
-    ? averages.reduce((a, b) => (a.average >= b.average ? a : b))
-    : null;
-  const worst = averages.length
-    ? averages.reduce((a, b) => (a.average <= b.average ? a : b))
-    : null;
+  const best = averages.length ? averages[0] : null;
+  const worst = averages.length ? averages[averages.length - 1] : null;
 
-  return { studentStats, classAvg, best, worst };
+  return { studentStats, averages, ranks, classAvg, best, worst };
+}
+
+/** Résumé d’un sous-ensemble à partir des statistiques déjà calculées pour l’année. */
+function summarizeStudents(stats, students) {
+  const averages = students
+    .map((student) => ({ student, average: stats.studentStats[student.id]?.average ?? null }))
+    .filter((entry) => entry.average !== null)
+    .sort((a, b) => b.average - a.average || a.student.name.localeCompare(b.student.name, 'fr'));
+  const classAvg = averages.length
+    ? averages.reduce((sum, entry) => sum + entry.average, 0) / averages.length
+    : null;
+  return {
+    classAvg,
+    best: averages[0] || null,
+    worst: averages[averages.length - 1] || null,
+  };
 }
 
 function esc(value = '') {
@@ -116,47 +230,129 @@ function formatValue(value) {
   return value == null ? '—' : Number(value).toFixed(2);
 }
 
-function render() {
-  const query = $('search').value.trim().toLowerCase();
-  const { studentStats, classAvg, best, worst } = compute(state);
-
-  const previousStudent = $('gradeStudent').value;
-  const previousSubject = $('gradeSubject').value;
-  $('gradeStudent').innerHTML = '<option value="">Choisir un élève</option>'
-    + state.students.map((student) => `<option value="${student.id}">${esc(student.name)}</option>`).join('');
-  $('gradeSubject').innerHTML = '<option value="">Choisir une matière</option>'
-    + state.subjects.map((subject) => {
-      const scale = subjectScale(subject);
-      return `<option value="${subject.id}">${esc(subject.name)} (/${scale})</option>`;
-    }).join('');
-  if (state.students.some((student) => String(student.id) === previousStudent)) {
-    $('gradeStudent').value = previousStudent;
+function classOptions(selected, includeEmpty = false) {
+  const options = state.classes.map((item) => (
+    `<option value="${item.id}"${Number(selected) === item.id ? ' selected' : ''}>${esc(item.name)}</option>`
+  ));
+  if (!options.length && includeEmpty) {
+    options.push('<option value="">Aucune classe</option>');
   }
-  if (state.subjects.some((subject) => String(subject.id) === previousSubject)) {
-    $('gradeSubject').value = previousSubject;
+  return options.join('');
+}
+
+function renderYearSelect() {
+  const years = [...(state.settings.schoolYears || [])].sort().reverse();
+  $('schoolYearSelect').innerHTML = years
+    .map((year) => `<option value="${esc(year)}"${year === state.activeYear ? ' selected' : ''}>${esc(year)}</option>`)
+    .join('');
+  $('schoolYearSelect').value = state.activeYear;
+}
+
+function renderClassChips(yearStudents) {
+  const counts = new Map();
+  for (const student of yearStudents) {
+    const id = Number(student.class_id);
+    counts.set(id, (counts.get(id) || 0) + 1);
   }
-  updateGradeInput();
+  const chips = [`
+    <button class="class-chip${state.classFilter === 'all' ? ' active' : ''}" type="button"
+      data-class-filter="all" aria-pressed="${state.classFilter === 'all'}">
+      <span>Toute l’école</span><span class="class-chip-count">${yearStudents.length}</span>
+    </button>`];
+  for (const item of state.classes) {
+    const count = counts.get(item.id) || 0;
+    const active = String(state.classFilter) === String(item.id);
+    chips.push(`
+      <button class="class-chip${active ? ' active' : ''}" type="button"
+        data-class-filter="${item.id}" aria-pressed="${active}">
+        <span>${esc(item.name)}</span><span class="class-chip-count">${count}</span>
+      </button>`);
+  }
+  $('classChips').innerHTML = chips.join('');
+}
 
-  $('studentsCount').textContent = String(state.students.length);
-  $('subjectsCount').textContent = String(state.subjects.length);
+function renderStats(stats) {
+  const scoped = scopedStudentsOf();
+  const filterLabel = state.classFilter === 'all'
+    ? 'Moyenne de l’école'
+    : `Moyenne ${classNameById(state.classFilter)}`;
+  $('statClassLabel').textContent = filterLabel;
+  $('statClass').textContent = formatValue(stats.classAvg);
+  $('statBest').textContent = stats.best
+    ? `${stats.best.student.name} · ${formatValue(stats.best.average)}/10`
+    : '—';
+  $('statWorst').textContent = stats.worst
+    ? `${stats.worst.student.name} · ${formatValue(stats.worst.average)}/10`
+    : '—';
 
-  $('studentsList').innerHTML = state.students.length
-    ? state.students.map((student) => `
+  const scope = state.classFilter === 'all' ? 'Toute l’école' : classNameById(state.classFilter);
+  $('scopeSummary').textContent = `${scope} · ${scoped.length} élève${scoped.length > 1 ? 's' : ''}`;
+  return stats;
+}
+
+function renderStudentForm(yearStudents) {
+  const previous = $('studentClass').value;
+  $('studentClass').innerHTML = classOptions(state.classFilter === 'all' ? previous : state.classFilter);
+  let wanted = state.classFilter === 'all' ? previous : String(state.classFilter);
+  if (!wanted) wanted = state.classes[0] ? String(state.classes[0].id) : '';
+  if ([...$('studentClass').options].some((option) => option.value === wanted)) {
+    $('studentClass').value = wanted;
+  }
+  $('studentForm').querySelector('button[type="submit"]').disabled = !state.classes.length;
+  $('studentsCount').textContent = String(yearStudents.length);
+}
+
+function renderStudents(yearStudents) {
+  const scoped = scopedStudentsOf();
+  $('studentsCount').textContent = String(scoped.length);
+  $('studentsList').innerHTML = scoped.length
+    ? scoped.map((student) => {
+        const klass = classNameOf(student);
+        const details = [sexLabel(student.sex), student.birthdate ? formatBirthdate(student.birthdate) : '']
+          .filter(Boolean).join(' · ');
+        return `
         <li class="list-item">
           <details class="list-edit">
             <summary>
-              <span class="list-main">${esc(student.name)}</span>
-              <span class="icon-btn edit" aria-hidden="true" title="Renommer">✎</span>
+              <span class="list-main">
+                <span>${esc(student.name)}</span>
+                <span class="list-sub">${esc(klass)}${details ? ` · ${esc(details)}` : ''}</span>
+              </span>
+              <span class="icon-btn edit" aria-hidden="true" title="Modifier">✎</span>
             </summary>
-            <form class="edit-form" data-save-student="${student.id}">
-              <input name="name" value="${esc(student.name)}" maxlength="100" required aria-label="Nouveau nom pour ${esc(student.name)}">
+            <form class="edit-form edit-form-student" data-save-student="${student.id}">
+              <div class="edit-grid">
+                <label>Nom et prénom
+                  <input name="name" value="${esc(student.name)}" maxlength="100" required aria-label="Nom de ${esc(student.name)}">
+                </label>
+                <label>Classe
+                  <select name="class_id" required>${classOptions(student.class_id)}</select>
+                </label>
+                <label>Sexe
+                  <select name="sex">
+                    <option value=""${!student.sex ? ' selected' : ''}>Non précisé</option>
+                    <option value="F"${student.sex === 'F' ? ' selected' : ''}>Fille</option>
+                    <option value="M"${student.sex === 'M' ? ' selected' : ''}>Garçon</option>
+                  </select>
+                </label>
+                <label>Date de naissance
+                  <input type="date" name="birthdate" value="${esc(student.birthdate || '')}" aria-label="Date de naissance de ${esc(student.name)}">
+                </label>
+              </div>
+              <label class="edit-notes">Observations
+                <textarea name="notes" rows="2" maxlength="500" placeholder="Facultatif : suivi, remarques…">${esc(student.notes || '')}</textarea>
+              </label>
               <button class="btn btn-primary btn-sm" type="submit">Enregistrer</button>
             </form>
           </details>
           <button class="icon-btn" type="button" data-del-student="${student.id}" aria-label="Supprimer ${esc(student.name)}" title="Supprimer">✕</button>
-        </li>`).join('')
-    : '<li class="empty">Aucun élève pour le moment.</li>';
+        </li>`;
+      }).join('')
+    : `<li class="empty">${yearStudents.length ? 'Aucun élève dans cette classe.' : 'Aucun élève pour cette année scolaire.'}</li>`;
+}
 
+function renderSubjects() {
+  $('subjectsCount').textContent = String(state.subjects.length);
   $('subjectsList').innerHTML = state.subjects.length
     ? state.subjects.map((subject) => {
         const scale = subjectScale(subject);
@@ -180,21 +376,62 @@ function render() {
         </li>`;
       }).join('')
     : '<li class="empty">Aucune matière pour le moment.</li>';
+}
+
+function renderGrades() {
+  const scoped = scopedStudentsOf();
+  const previousStudent = $('gradeStudent').value;
+  $('gradeStudent').innerHTML = scoped.length
+    ? '<option value="">Choisir un élève</option>'
+      + scoped.map((student) => (
+        `<option value="${student.id}">${esc(student.name)} — ${esc(classNameOf(student))}</option>`
+      )).join('')
+    : '<option value="">Aucun élève dans cette sélection</option>';
+  if (scoped.some((student) => String(student.id) === previousStudent)) {
+    $('gradeStudent').value = previousStudent;
+  }
+
+  const previousSubject = $('gradeSubject').value;
+  $('gradeSubject').innerHTML = '<option value="">Choisir une matière</option>'
+    + state.subjects.map((subject) => {
+      const scale = subjectScale(subject);
+      return `<option value="${subject.id}">${esc(subject.name)} (/${scale})</option>`;
+    }).join('');
+  if (state.subjects.some((subject) => String(subject.id) === previousSubject)) {
+    $('gradeSubject').value = previousSubject;
+  }
+  updateGradeInput();
 
   const studentById = new Map(state.students.map((student) => [student.id, student]));
   const subjectById = new Map(state.subjects.map((subject) => [subject.id, subject]));
-  const sortedGrades = [...state.grades].sort((a, b) => {
-    const studentA = studentById.get(a.student_id)?.name || '';
-    const studentB = studentById.get(b.student_id)?.name || '';
-    const byStudent = studentA.localeCompare(studentB, 'fr');
-    if (byStudent) return byStudent;
-    const subjectA = subjectById.get(a.subject_id)?.name || '';
-    const subjectB = subjectById.get(b.subject_id)?.name || '';
-    return subjectA.localeCompare(subjectB, 'fr') || a.id - b.id;
-  });
-  $('gradesCount').textContent = String(state.grades.length);
-  $('gradesList').innerHTML = sortedGrades.length
-    ? sortedGrades.map((grade) => {
+  const scopedIds = new Set(scoped.map((student) => student.id));
+  const sortedGrades = state.grades
+    .filter((grade) => scopedIds.has(grade.student_id))
+    .sort((a, b) => {
+      const studentA = studentById.get(a.student_id)?.name || '';
+      const studentB = studentById.get(b.student_id)?.name || '';
+      const byStudent = studentA.localeCompare(studentB, 'fr');
+      if (byStudent) return byStudent;
+      const subjectA = subjectById.get(a.subject_id)?.name || '';
+      const subjectB = subjectById.get(b.subject_id)?.name || '';
+      return subjectA.localeCompare(subjectB, 'fr') || a.id - b.id;
+    });
+  const query = ($('gradeSearch')?.value || '').trim().toLowerCase();
+  const filteredGrades = query
+    ? sortedGrades.filter((grade) => {
+      const student = studentById.get(grade.student_id)?.name || '';
+      const subject = subjectById.get(grade.subject_id)?.name || '';
+      return `${student} ${subject}`.toLowerCase().includes(query);
+    })
+    : sortedGrades;
+  const pageCount = Math.max(1, Math.ceil(filteredGrades.length / GRADES_PAGE_SIZE));
+  gradePage = Math.min(Math.max(1, gradePage), pageCount);
+  const start = (gradePage - 1) * GRADES_PAGE_SIZE;
+  const pageGrades = filteredGrades.slice(start, start + GRADES_PAGE_SIZE);
+
+  $('gradesCount').textContent = String(sortedGrades.length);
+  $('gradesList').innerHTML = pageGrades.length
+    ? pageGrades.map((grade) => {
         const student = studentById.get(grade.student_id);
         const subject = subjectById.get(grade.subject_id);
         if (!student || !subject) return '';
@@ -203,7 +440,10 @@ function render() {
         <li class="grade-row list-item">
           <details class="list-edit">
             <summary>
-              <span class="list-main">${esc(student.name)} <span class="meta">· ${esc(subject.name)}</span></span>
+              <span class="list-main">
+                <span>${esc(student.name)} <span class="meta">· ${esc(subject.name)}</span></span>
+                <span class="list-sub">${esc(classNameOf(student))}</span>
+              </span>
               <strong class="grade-value">${Number(grade.value).toFixed(2)} <span class="meta">/${scale}</span></strong>
               <span class="icon-btn edit" aria-hidden="true" title="Modifier">✎</span>
             </summary>
@@ -215,38 +455,154 @@ function render() {
           <button class="icon-btn" type="button" data-del-grade="${grade.id}" aria-label="Supprimer la note de ${esc(student.name)} en ${esc(subject.name)}" title="Supprimer">✕</button>
         </li>`;
       }).join('')
-    : '<li class="empty">Aucune note enregistrée.</li>';
+    : `<li class="empty">${sortedGrades.length ? 'Aucune note ne correspond à la recherche.' : 'Aucune note pour cette sélection.'}</li>`;
 
-  const headers = ['<th>Élève</th>']
+  const pager = $('gradesPager');
+  if (pager) {
+    pager.innerHTML = filteredGrades.length
+      ? `<button class="btn btn-soft btn-sm" type="button" data-grade-page="prev"${gradePage <= 1 ? ' disabled' : ''}>‹ Précédent</button>
+         <span class="pager-info">${start + 1}–${start + pageGrades.length} sur ${filteredGrades.length} · page ${gradePage}/${pageCount}</span>
+         <button class="btn btn-soft btn-sm" type="button" data-grade-page="next"${gradePage >= pageCount ? ' disabled' : ''}>Suivant ›</button>`
+      : '';
+  }
+}
+
+function renderResults(stats, yearStats) {
+  const query = $('search').value.trim().toLowerCase();
+  const scoped = scopedStudentsOf();
+
+  const headers = ['<th>Élève</th>', '<th>Classe</th>']
     .concat(state.subjects.map((subject) => {
       const scale = subjectScale(subject);
       return `<th class="num">${esc(subject.name)} <span class="th-scale">/${scale}</span></th>`;
     }))
-    .concat(['<th class="num">Moyenne /10</th>']);
+    .concat(['<th class="num">Moyenne /10</th>', '<th class="num">Rang</th>']);
   $('theadRow').innerHTML = headers.join('');
 
-  const filtered = state.students.filter((student) => student.name.toLowerCase().includes(query));
-  const emptyMessage = state.students.length
+  const filtered = scoped.filter((student) => student.name.toLowerCase().includes(query));
+  const emptyMessage = scoped.length
     ? 'Aucun élève ne correspond à la recherche.'
-    : 'Ajoutez un élève pour commencer.';
+    : 'Ajoutez un élève dans cette classe pour commencer.';
   $('tbody').innerHTML = filtered.length
     ? filtered.map((student) => {
-        const stats = studentStats[student.id];
+        const studentStat = stats.studentStats[student.id];
         const cells = state.subjects.map((subject) => {
-          const value = stats.perSubject[subject.id];
+          const value = studentStat.perSubject[subject.id];
           return `<td class="num">${value != null ? value.toFixed(2) : '—'}</td>`;
         }).join('');
         return `<tr>
           <td>${esc(student.name)}</td>
+          <td><span class="class-badge">${esc(classNameOf(student))}</span></td>
           ${cells}
-          <td class="num"><strong>${stats.average != null ? stats.average.toFixed(2) : '—'}</strong></td>
+          <td class="num"><strong>${studentStat.average != null ? studentStat.average.toFixed(2) : '—'}</strong></td>
+          <td class="num">${stats.ranks[student.id] ?? '—'}</td>
         </tr>`;
       }).join('')
-    : `<tr><td colspan="${2 + state.subjects.length}" class="empty-cell">${emptyMessage}</td></tr>`;
+    : `<tr><td colspan="${4 + state.subjects.length}" class="empty-cell">${emptyMessage}</td></tr>`;
 
-  $('statClass').textContent = formatValue(classAvg);
-  $('statBest').textContent = best ? `${best.student.name} · ${formatValue(best.average)}/10` : '—';
-  $('statWorst').textContent = worst ? `${worst.student.name} · ${formatValue(worst.average)}/10` : '—';
+  const yearStudents = yearStudentsOf();
+  const rows = state.classes
+    .map((klass) => {
+      const students = yearStudents.filter((student) => Number(student.class_id) === klass.id);
+      const classStats = summarizeStudents(yearStats, students);
+      return { klass, students, classStats };
+    })
+    .filter((entry) => entry.students.length || entry.klass.id !== UNASSIGNED_CLASS_ID);
+  const summaryRows = rows.map((entry) => `
+    <tr>
+      <td>${esc(entry.klass.name)}</td>
+      <td class="num">${entry.students.length}</td>
+      <td class="num"><strong>${formatValue(entry.classStats.classAvg)}</strong></td>
+      <td>${entry.classStats.best ? `${esc(entry.classStats.best.student.name)} · ${formatValue(entry.classStats.best.average)}/10` : '—'}</td>
+    </tr>`).join('');
+  $('classSummaryBody').innerHTML = `${summaryRows}
+    <tr class="summary-total">
+      <td>Toute l’école</td>
+      <td class="num">${yearStudents.length}</td>
+      <td class="num"><strong>${formatValue(yearStats.classAvg)}</strong></td>
+      <td>${yearStats.best ? `${esc(yearStats.best.student.name)} · ${formatValue(yearStats.best.average)}/10` : '—'}</td>
+    </tr>`;
+  $('classSummaryYear').textContent = state.activeYear;
+}
+
+function renderClasses() {
+  $('classesCount').textContent = String(state.classes.length);
+  $('classesList').innerHTML = state.classes.length
+    ? state.classes.map((klass) => {
+        const total = state.students.filter((student) => Number(student.class_id) === klass.id).length;
+        return `
+        <li class="subject-row list-item">
+          <details class="list-edit">
+            <summary>
+              <span class="list-main">
+                <span>${esc(klass.name)}</span>
+                <span class="list-sub">${total} élève${total > 1 ? 's' : ''} au total</span>
+              </span>
+              <span class="icon-btn edit" aria-hidden="true" title="Renommer">✎</span>
+            </summary>
+            <form class="edit-form" data-save-class="${klass.id}">
+              <input name="name" value="${esc(klass.name)}" maxlength="30" required aria-label="Nouveau nom pour ${esc(klass.name)}">
+              <button class="btn btn-primary btn-sm" type="submit">Renommer</button>
+            </form>
+          </details>
+          <button class="icon-btn" type="button" data-del-class="${klass.id}" aria-label="Supprimer ${esc(klass.name)}" title="Supprimer">✕</button>
+        </li>`;
+      }).join('')
+    : '<li class="empty">Aucune classe. Ajoutez-en une pour inscrire des élèves.</li>';
+}
+
+function renderYears() {
+  const years = [...(state.settings.schoolYears || [])].sort().reverse();
+  $('yearsList').innerHTML = years.map((year) => {
+    const count = state.students.filter((student) => studentYear(student) === year).length;
+    const active = year === state.activeYear;
+    const canDelete = years.length > 1 && count === 0;
+    return `
+      <li class="year-row list-item">
+        <div class="year-info">
+          <strong>${esc(year)}</strong>
+          <span class="list-sub">${count} élève${count > 1 ? 's' : ''}</span>
+        </div>
+        ${active ? '<span class="badge active-badge">Active</span>'
+          : `<button class="btn btn-soft btn-sm" type="button" data-activate-year="${esc(year)}">Ouvrir</button>`}
+        ${canDelete ? `<button class="icon-btn" type="button" data-del-year="${esc(year)}" aria-label="Supprimer l’année ${esc(year)}" title="Supprimer">✕</button>` : ''}
+      </li>`;
+  }).join('');
+}
+
+function renderActivePanel(yearStudents, yearStats, scopedStats) {
+  switch (activeTab) {
+    case 'students':
+      renderStudentForm(yearStudents);
+      renderStudents(yearStudents);
+      break;
+    case 'subjects':
+      renderSubjects();
+      break;
+    case 'grades':
+      renderGrades();
+      break;
+    case 'data':
+      renderClasses();
+      renderYears();
+      break;
+    case 'about':
+      break;
+    default:
+      renderResults(scopedStats, yearStats);
+      break;
+  }
+}
+
+function render() {
+  const yearStudents = yearStudentsOf();
+  const yearStats = compute(state, yearStudents);
+  const scopedStudents = scopedStudentsOf();
+  const scopedStats = state.classFilter === 'all' ? yearStats : compute(state, scopedStudents);
+  renderYearSelect();
+  renderClassChips(yearStudents);
+  renderStats(scopedStats);
+  renderActivePanel(yearStudents, yearStats, scopedStats);
 }
 
 function updateGradeInput() {
@@ -260,12 +616,26 @@ function updateGradeInput() {
 
 async function refresh() {
   const data = await getAllData(db);
-  state = { ...data, defaultScale: state.defaultScale };
+  const schoolSettings = await ensureSchoolSettings(db);
+  state = {
+    ...state,
+    ...data,
+    settings: { ...data.settings, ...schoolSettings },
+    activeYear: schoolSettings.activeSchoolYear,
+  };
+  state.classFilter = getStoredClassFilter();
+  if (state.classFilter !== 'all'
+    && !state.classes.some((klass) => String(klass.id) === String(state.classFilter))) {
+    state.classFilter = 'all';
+    storeClassFilter('all');
+  }
   render();
+  appReady = true;
 }
 
 function activateTab(name) {
   const target = TABS.includes(name) ? name : 'results';
+  activeTab = target;
   document.querySelectorAll('[role="tab"]').forEach((tab) => {
     const active = tab.dataset.tab === target;
     tab.setAttribute('aria-selected', String(active));
@@ -275,6 +645,7 @@ function activateTab(name) {
     panel.hidden = panel.id !== `tab-${target}`;
   });
   document.body.classList.toggle('tab-about', target === 'about');
+  if (appReady) render();
 }
 
 function setupTabs() {
@@ -337,10 +708,26 @@ async function seed() {
     msg('Réinitialisez les données avant de charger la démonstration.', 'err');
     return;
   }
+  if (!state.classes.length) {
+    msg('Ajoutez au moins une classe avant de charger la démonstration.', 'err');
+    return;
+  }
   try {
-    await addStudent(db, 'Alice');
-    await addStudent(db, 'Brahim');
-    await addStudent(db, 'Chloé');
+    const byName = (name) => state.classes.find((klass) => klass.name === name);
+    const cp1 = byName('CP1') || state.classes[0];
+    const cp2 = byName('CP2') || state.classes[0];
+    const cm1 = byName('CM1') || state.classes[0];
+    const year = state.activeYear;
+    await addStudent(db, {
+      name: 'Alice', class_id: cp1.id, school_year: year, sex: 'F', birthdate: '2018-03-12',
+    });
+    await addStudent(db, {
+      name: 'Brahim', class_id: cp2.id, school_year: year, sex: 'M', birthdate: '2017-11-04',
+    });
+    await addStudent(db, {
+      name: 'Chloé', class_id: cm1.id, school_year: year, sex: 'F', birthdate: '2015-06-21',
+      notes: 'Élève sérieuse, à encourager à l’oral.',
+    });
     await addSubject(db, 'Mathématiques', 20);
     await addSubject(db, 'Français', 10);
     await addSubject(db, 'Histoire-Géographie', 20);
@@ -375,14 +762,65 @@ function bind() {
   $('studentForm').addEventListener('submit', async (event) => {
     event.preventDefault();
     const name = $('studentName').value.trim();
+    const classId = $('studentClass').value;
     if (!name) return;
+    if (!classId) {
+      msg('Choisissez une classe avant d’ajouter l’élève.', 'err');
+      return;
+    }
+    const duplicate = state.students.some((student) => (
+      studentYear(student) === state.activeYear
+      && Number(student.class_id) === Number(classId)
+      && student.name.trim().toLowerCase() === name.toLowerCase()
+    ));
+    if (duplicate) {
+      msg('Un élève de cette classe porte déjà ce nom.', 'err');
+      return;
+    }
     try {
-      await addStudent(db, name);
+      await addStudent(db, {
+        name,
+        class_id: Number(classId),
+        school_year: state.activeYear,
+        sex: $('studentSex').value,
+        birthdate: $('studentBirthdate').value,
+        notes: $('studentNotes').value,
+      });
       $('studentName').value = '';
+      $('studentBirthdate').value = '';
+      $('studentNotes').value = '';
       await refresh();
       msg('Élève ajouté.', 'ok');
     } catch (error) {
       msg(`Impossible d’ajouter l’élève : ${error.message}`, 'err');
+    }
+  });
+
+  $('classForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const name = $('className').value.trim();
+    if (!name) return;
+    try {
+      await addClass(db, name);
+      $('className').value = '';
+      await refresh();
+      msg('Classe ajoutée.', 'ok');
+    } catch (error) {
+      msg(`Impossible d’ajouter la classe : ${error.message}`, 'err');
+    }
+  });
+
+  $('yearForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const year = $('newYear').value.trim();
+    const existed = (state.settings.schoolYears || []).includes(year);
+    try {
+      await addSchoolYear(db, year);
+      $('newYear').value = '';
+      await refresh();
+      msg(existed ? `Année ${year} ouverte.` : `Année ${year} créée et ouverte.`, 'ok');
+    } catch (error) {
+      msg(`Impossible d’ajouter l’année : ${error.message}`, 'err');
     }
   });
 
@@ -420,6 +858,8 @@ function bind() {
     try {
       await addGrade(db, { student_id: studentId, subject_id: subjectId, value });
       $('gradeValue').value = '';
+      gradePage = 1;
+      if ($('gradeSearch')) $('gradeSearch').value = '';
       await refresh();
       msg('Note enregistrée.', 'ok');
     } catch (error) {
@@ -428,11 +868,34 @@ function bind() {
   });
 
   $('search').addEventListener('input', render);
+  $('gradeSearch').addEventListener('input', () => {
+    gradePage = 1;
+    renderGrades();
+  });
 
   document.body.addEventListener('click', async (event) => {
+    const classFilterBtn = event.target.closest('[data-class-filter]');
+    const gradePageBtn = event.target.closest('[data-grade-page]');
     const deleteStudentBtn = event.target.closest('[data-del-student]');
     const deleteSubjectBtn = event.target.closest('[data-del-subject]');
     const deleteGradeBtn = event.target.closest('[data-del-grade]');
+    const deleteClassBtn = event.target.closest('[data-del-class]');
+    const deleteYearBtn = event.target.closest('[data-del-year]');
+    const activateYearBtn = event.target.closest('[data-activate-year]');
+
+    if (gradePageBtn) {
+      gradePage += gradePageBtn.getAttribute('data-grade-page') === 'next' ? 1 : -1;
+      renderGrades();
+      return;
+    }
+    if (classFilterBtn) {
+      state.classFilter = classFilterBtn.getAttribute('data-class-filter');
+      storeClassFilter(state.classFilter);
+      gradePage = 1;
+      $('gradeSearch').value = '';
+      render();
+      return;
+    }
     if (deleteStudentBtn && confirm('Supprimer cet élève et ses notes ?')) {
       await deleteStudent(db, deleteStudentBtn.getAttribute('data-del-student'));
       await refresh();
@@ -455,6 +918,43 @@ function bind() {
         msg('Note supprimée.', 'ok');
       }
     }
+    if (deleteClassBtn) {
+      const classId = Number(deleteClassBtn.getAttribute('data-del-class'));
+      const name = classNameById(classId);
+      const total = state.students.filter((student) => Number(student.class_id) === classId).length;
+      if (total) {
+        msg(`La classe ${name} contient encore ${total} élève${total > 1 ? 's' : ''}.`, 'err');
+      } else if (confirm(`Supprimer la classe ${name} ?`)) {
+        try {
+          await deleteClass(db, classId);
+          if (String(state.classFilter) === String(classId)) {
+            state.classFilter = 'all';
+            storeClassFilter('all');
+          }
+          await refresh();
+          msg('Classe supprimée.', 'ok');
+        } catch (error) {
+          msg(`Impossible de supprimer la classe : ${error.message}`, 'err');
+        }
+      }
+    }
+    if (activateYearBtn) {
+      await setActiveSchoolYear(db, activateYearBtn.getAttribute('data-activate-year'));
+      await refresh();
+      msg('Année scolaire ouverte.', 'ok');
+    }
+    if (deleteYearBtn) {
+      const year = deleteYearBtn.getAttribute('data-del-year');
+      if (confirm(`Supprimer l’année ${year} ?`)) {
+        try {
+          await deleteSchoolYear(db, year);
+          await refresh();
+          msg('Année supprimée.', 'ok');
+        } catch (error) {
+          msg(`Impossible de supprimer l’année : ${error.message}`, 'err');
+        }
+      }
+    }
   });
 
   document.body.addEventListener('submit', async (event) => {
@@ -462,28 +962,64 @@ function bind() {
     const saveStudentId = form.getAttribute('data-save-student');
     const saveSubjectId = form.getAttribute('data-save-subject');
     const saveGradeId = form.getAttribute('data-save-grade');
-    if (!saveStudentId && !saveSubjectId && !saveGradeId) return;
+    const saveClassId = form.getAttribute('data-save-class');
+    if (!saveStudentId && !saveSubjectId && !saveGradeId && !saveClassId) return;
     event.preventDefault();
 
     if (saveStudentId) {
       const name = form.querySelector('input[name="name"]').value.trim();
+      const classId = Number(form.querySelector('select[name="class_id"]').value);
       if (!name) {
         msg('Le nom ne peut pas être vide.', 'err');
         return;
       }
-      const duplicate = state.students.some((student) => (
-        student.id !== Number(saveStudentId) && student.name.trim().toLowerCase() === name.toLowerCase()
+      if (!classId) {
+        msg('La classe est requise.', 'err');
+        return;
+      }
+      const student = state.students.find((item) => item.id === Number(saveStudentId));
+      if (!student) {
+        msg('Élève introuvable.', 'err');
+        return;
+      }
+      const duplicate = state.students.some((item) => (
+        item.id !== Number(saveStudentId)
+        && studentYear(item) === studentYear(student)
+        && Number(item.class_id) === classId
+        && item.name.trim().toLowerCase() === name.toLowerCase()
       ));
       if (duplicate) {
-        msg('Un élève porte déjà ce nom.', 'err');
+        msg('Un élève de cette classe porte déjà ce nom.', 'err');
         return;
       }
       try {
-        await updateStudent(db, saveStudentId, name);
+        await updateStudent(db, saveStudentId, {
+          name,
+          class_id: classId,
+          sex: form.querySelector('select[name="sex"]').value,
+          birthdate: form.querySelector('input[name="birthdate"]').value,
+          notes: form.querySelector('textarea[name="notes"]').value,
+        });
         await refresh();
-        msg('Nom de l’élève mis à jour.', 'ok');
+        msg('Fiche de l’élève mise à jour.', 'ok');
       } catch (error) {
-        msg(`Impossible de renommer l’élève : ${error.message}`, 'err');
+        msg(`Impossible de modifier l’élève : ${error.message}`, 'err');
+      }
+      return;
+    }
+
+    if (saveClassId) {
+      const name = form.querySelector('input[name="name"]').value.trim();
+      if (!name) {
+        msg('Le nom de la classe ne peut pas être vide.', 'err');
+        return;
+      }
+      try {
+        await renameClass(db, saveClassId, name);
+        await refresh();
+        msg('Classe renommée.', 'ok');
+      } catch (error) {
+        msg(`Impossible de renommer la classe : ${error.message}`, 'err');
       }
       return;
     }
@@ -535,20 +1071,42 @@ function bind() {
   });
 
   document.body.addEventListener('change', async (event) => {
+    if (event.target.id === 'schoolYearSelect') {
+      await setActiveSchoolYear(db, event.target.value);
+      gradePage = 1;
+      $('gradeSearch').value = '';
+      await refresh();
+      msg(`Année ${event.target.value} ouverte.`, 'ok');
+      return;
+    }
     const subjectId = event.target.getAttribute('data-subject-scale');
     if (subjectId) await changeSubjectScale(subjectId, Number(event.target.value));
   });
 
-  $('exportExcelBtn').addEventListener('click', () => handleExport(
-    () => exportResultsExcel(state, compute(state)),
-    'Export Excel généré.'
-  ));
+  $('exportExcelBtn').addEventListener('click', () => {
+    const scoped = scopedStudentsOf();
+    if (!scoped.length) {
+      msg('Aucun élève à exporter dans cette sélection.', 'err');
+      return;
+    }
+    const ids = new Set(scoped.map((student) => student.id));
+    const exportState = {
+      ...state,
+      students: scoped,
+      grades: state.grades.filter((grade) => ids.has(grade.student_id)),
+      scopeLabel: state.classFilter === 'all' ? 'Toute l’école' : classNameById(state.classFilter),
+    };
+    handleExport(
+      () => exportResultsExcel(exportState, compute(exportState, exportState.students)),
+      'Export Excel généré.'
+    );
+  });
 
   $('resetBtn').addEventListener('click', async () => {
-    if (!confirm('Supprimer définitivement tous les élèves, matières et notes ?')) return;
+    if (!confirm('Supprimer définitivement tous les élèves, matières et notes ? Les classes et les années sont conservées.')) return;
     await clearAll(db);
     await refresh();
-    msg('Toutes les données ont été supprimées.', 'ok');
+    msg('Élèves, matières et notes supprimés.', 'ok');
   });
 
   $('seedBtn').addEventListener('click', seed);
@@ -595,6 +1153,8 @@ async function registerSW() {
 
 (async function init() {
   state.defaultScale = getStoredDefaultScale();
+  state.classFilter = getStoredClassFilter();
+  state.activeYear = currentSchoolYear();
   try {
     db = await openDB();
     await ensureSubjectScales(db, state.defaultScale);

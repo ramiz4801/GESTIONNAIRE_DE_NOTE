@@ -6,7 +6,7 @@
   "display": "standalone",
   "background_color": "#eef4f3",
   "theme_color": "#0f766e",
-  "description": "Gestionnaire de notes moderne et hors ligne : élèves, matières, notes et classements.",
+  "description": "Gestionnaire de notes pour l’école primaire, hors ligne : classes, années scolaires, élèves, notes et classements.",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

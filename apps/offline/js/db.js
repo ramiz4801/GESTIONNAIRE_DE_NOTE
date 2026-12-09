@@ -1,5 +1,24 @@
 const DB_NAME = 'gestionnaire-notes-offline';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
+
+export const UNASSIGNED_CLASS_ID = 7;
+
+export const DEFAULT_CLASSES = [
+  { id: 1, name: 'CP1', order: 1 },
+  { id: 2, name: 'CP2', order: 2 },
+  { id: 3, name: 'CE1', order: 3 },
+  { id: 4, name: 'CE2', order: 4 },
+  { id: 5, name: 'CM1', order: 5 },
+  { id: 6, name: 'CM2', order: 6 },
+  { id: UNASSIGNED_CLASS_ID, name: 'Non affecté', order: 99 },
+];
+
+/** Année scolaire en cours : de septembre à août. */
+export function currentSchoolYear(date = new Date()) {
+  const year = date.getFullYear();
+  const start = date.getMonth() >= 8 ? year : year - 1;
+  return `${start}-${start + 1}`;
+}
 
 function reqp(req) {
   return new Promise((resolve, reject) => {
@@ -19,12 +38,28 @@ function txDone(tx) {
 export async function openDB() {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = () => {
+    req.onupgradeneeded = (event) => {
       const db = req.result;
+      const tx = req.transaction;
+      const existing = event.oldVersion > 0;
+      let studentStore;
+
       if (!db.objectStoreNames.contains('students')) {
-        const s = db.createObjectStore('students', { keyPath: 'id', autoIncrement: true });
-        s.createIndex('name', 'name', { unique: false });
+        studentStore = db.createObjectStore('students', { keyPath: 'id', autoIncrement: true });
+        studentStore.createIndex('name', 'name', { unique: false });
+      } else {
+        studentStore = tx.objectStore('students');
       }
+      if (!studentStore.indexNames.contains('class_id')) {
+        studentStore.createIndex('class_id', 'class_id', { unique: false });
+      }
+      if (!studentStore.indexNames.contains('school_year')) {
+        studentStore.createIndex('school_year', 'school_year', { unique: false });
+      }
+      if (!studentStore.indexNames.contains('class_year')) {
+        studentStore.createIndex('class_year', ['class_id', 'school_year'], { unique: false });
+      }
+
       if (!db.objectStoreNames.contains('subjects')) {
         const s = db.createObjectStore('subjects', { keyPath: 'id', autoIncrement: true });
         s.createIndex('name', 'name', { unique: false });
@@ -34,6 +69,40 @@ export async function openDB() {
         s.createIndex('student_id', 'student_id');
         s.createIndex('subject_id', 'subject_id');
         s.createIndex('student_subject', ['student_id', 'subject_id']);
+      }
+
+      if (!db.objectStoreNames.contains('classes')) {
+        const classStore = db.createObjectStore('classes', { keyPath: 'id', autoIncrement: true });
+        classStore.createIndex('name', 'name', { unique: true });
+        for (const item of DEFAULT_CLASSES) classStore.add(item);
+      }
+
+      if (!db.objectStoreNames.contains('settings')) {
+        db.createObjectStore('settings', { keyPath: 'key' });
+      }
+
+      if (!existing || event.oldVersion < 2) {
+        const year = currentSchoolYear();
+        const settings = tx.objectStore('settings');
+        settings.put({ key: 'activeSchoolYear', value: year });
+        settings.put({ key: 'schoolYears', value: [year] });
+
+        // Les élèves créés avant les classes restent visibles et modifiables.
+        const cursorReq = studentStore.openCursor();
+        cursorReq.onsuccess = () => {
+          const cursor = cursorReq.result;
+          if (!cursor) return;
+          const student = cursor.value;
+          cursor.update({
+            ...student,
+            class_id: student.class_id ?? UNASSIGNED_CLASS_ID,
+            school_year: student.school_year || year,
+            sex: student.sex || '',
+            birthdate: student.birthdate || '',
+            notes: student.notes || '',
+          });
+          cursor.continue();
+        };
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -46,19 +115,114 @@ async function all(db, store) {
 }
 
 export async function getAllData(db) {
-  const [students, subjects, grades] = await Promise.all([all(db, 'students'), all(db, 'subjects'), all(db, 'grades')]);
+  const [students, subjects, grades, classes, settingsRows] = await Promise.all([
+    all(db, 'students'),
+    all(db, 'subjects'),
+    all(db, 'grades'),
+    all(db, 'classes'),
+    all(db, 'settings'),
+  ]);
   students.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   subjects.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
-  return { students, subjects, grades };
+  classes.sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || a.name.localeCompare(b.name, 'fr'));
+  const settings = Object.fromEntries(settingsRows.map((row) => [row.key, row.value]));
+  return { students, subjects, grades, classes, settings };
+}
+
+/** Garantit une année active et une liste d’années cohérente. */
+export async function ensureSchoolSettings(db) {
+  const tx = db.transaction('settings', 'readwrite');
+  const store = tx.objectStore('settings');
+  const rows = await reqp(store.getAll());
+  const settings = Object.fromEntries(rows.map((row) => [row.key, row.value]));
+  const fallback = currentSchoolYear();
+  let years = Array.isArray(settings.schoolYears) ? settings.schoolYears.filter(Boolean) : [];
+  if (!years.length) years = [fallback];
+  years = [...new Set(years)].sort();
+  let active = years.includes(settings.activeSchoolYear) ? settings.activeSchoolYear : years[years.length - 1];
+  if (!active) active = fallback;
+  if (!years.includes(active)) years.push(active);
+  const changed = active !== settings.activeSchoolYear
+    || years.length !== (settings.schoolYears || []).length
+    || years.some((year) => !(settings.schoolYears || []).includes(year));
+  if (changed) {
+    store.put({ key: 'activeSchoolYear', value: active });
+    store.put({ key: 'schoolYears', value: years });
+  }
+  await txDone(tx);
+  return { schoolYears: years, activeSchoolYear: active };
+}
+
+export async function setActiveSchoolYear(db, year) {
+  const tx = db.transaction('settings', 'readwrite');
+  tx.objectStore('settings').put({ key: 'activeSchoolYear', value: String(year) });
+  await txDone(tx);
+}
+
+export async function addSchoolYear(db, year) {
+  const normalized = String(year || '').trim();
+  if (!/^\d{4}-\d{4}$/.test(normalized)) {
+    throw new Error('Format attendu : 2026-2027.');
+  }
+  const [start, end] = normalized.split('-').map(Number);
+  if (end !== start + 1) {
+    throw new Error('L’année doit couvrir deux années consécutives.');
+  }
+  const tx = db.transaction('settings', 'readwrite');
+  const store = tx.objectStore('settings');
+  const rows = await reqp(store.getAll());
+  const settings = Object.fromEntries(rows.map((row) => [row.key, row.value]));
+  const years = Array.isArray(settings.schoolYears) ? [...settings.schoolYears] : [];
+  if (!years.includes(normalized)) years.push(normalized);
+  years.sort();
+  store.put({ key: 'schoolYears', value: years });
+  store.put({ key: 'activeSchoolYear', value: normalized });
+  await txDone(tx);
+  return normalized;
+}
+
+export async function deleteSchoolYear(db, year) {
+  const target = String(year);
+  const tx = db.transaction(['settings', 'students'], 'readwrite');
+  const settingsStore = tx.objectStore('settings');
+  const count = await reqp(
+    tx.objectStore('students').index('school_year').count(IDBKeyRange.only(target)),
+  );
+  if (count > 0) {
+    throw new Error('Cette année contient encore des élèves.');
+  }
+  const rows = await reqp(settingsStore.getAll());
+  const settings = Object.fromEntries(rows.map((row) => [row.key, row.value]));
+  let years = (Array.isArray(settings.schoolYears) ? settings.schoolYears : []).filter((item) => item !== target);
+  if (!years.length) {
+    throw new Error('Conservez au moins une année scolaire.');
+  }
+  let active = settings.activeSchoolYear;
+  if (active === target) active = years[years.length - 1];
+  settingsStore.put({ key: 'schoolYears', value: years });
+  settingsStore.put({ key: 'activeSchoolYear', value: active });
+  await txDone(tx);
+  return active;
 }
 
 export function normalizeScale(value) {
   return Number(value) === 10 ? 10 : 20;
 }
 
-export async function addStudent(db, name) {
+export async function addStudent(db, student) {
+  const record = {
+    name: String(student.name || '').trim(),
+    class_id: Number(student.class_id),
+    school_year: student.school_year || currentSchoolYear(),
+    sex: ['M', 'F'].includes(student.sex) ? student.sex : '',
+    birthdate: student.birthdate || '',
+    notes: String(student.notes || '').trim(),
+    created_at: new Date().toISOString(),
+  };
+  if (!record.name) throw new Error('Le nom de l’élève est requis.');
+  if (!record.class_id) throw new Error('La classe de l’élève est requise.');
   const tx = db.transaction('students', 'readwrite');
-  tx.objectStore('students').add({ name: name.trim() });
+  tx.objectStore('students').add(record);
   await txDone(tx);
 }
 
@@ -68,11 +232,24 @@ export async function addSubject(db, name, scale = 20) {
   await txDone(tx);
 }
 
-export async function updateStudent(db, id, name) {
+export async function updateStudent(db, id, data) {
   const tx = db.transaction('students', 'readwrite');
   const store = tx.objectStore('students');
   const student = await reqp(store.get(Number(id)));
-  if (student) store.put({ ...student, name: name.trim() });
+  if (!student) {
+    await txDone(tx);
+    return;
+  }
+  const next = { ...student };
+  if ('name' in data) next.name = String(data.name || '').trim();
+  if ('class_id' in data) next.class_id = Number(data.class_id);
+  if ('school_year' in data) next.school_year = data.school_year;
+  if ('sex' in data) next.sex = ['M', 'F'].includes(data.sex) ? data.sex : '';
+  if ('birthdate' in data) next.birthdate = data.birthdate || '';
+  if ('notes' in data) next.notes = String(data.notes || '').trim();
+  if (!next.name) throw new Error('Le nom de l’élève est requis.');
+  if (!next.class_id) throw new Error('La classe de l’élève est requise.');
+  store.put(next);
   await txDone(tx);
 }
 
@@ -103,6 +280,53 @@ export async function updateSubjectScale(db, id, scale) {
   const store = tx.objectStore('subjects');
   const subject = await reqp(store.get(Number(id)));
   if (subject) store.put({ ...subject, scale: normalizeScale(scale) });
+  await txDone(tx);
+}
+
+/* --------------------------------- Classes --------------------------------- */
+
+export async function addClass(db, name) {
+  const normalized = String(name || '').trim();
+  if (!normalized) throw new Error('Le nom de la classe est requis.');
+  if (normalized.length > 30) throw new Error('Le nom de la classe est trop long (30 caractères maximum).');
+  const tx = db.transaction('classes', 'readwrite');
+  const store = tx.objectStore('classes');
+  const classes = await reqp(store.getAll());
+  if (classes.some((item) => item.name.trim().toLowerCase() === normalized.toLowerCase())) {
+    throw new Error('Cette classe existe déjà.');
+  }
+  const order = classes
+    .filter((item) => item.id !== UNASSIGNED_CLASS_ID)
+    .reduce((max, item) => Math.max(max, Number(item.order) || 0), 0) + 1;
+  store.add({ name: normalized, order: Math.min(order, 98) });
+  await txDone(tx);
+}
+
+export async function renameClass(db, id, name) {
+  const normalized = String(name || '').trim();
+  if (!normalized) throw new Error('Le nom de la classe est requis.');
+  if (normalized.length > 30) throw new Error('Le nom de la classe est trop long (30 caractères maximum).');
+  const tx = db.transaction('classes', 'readwrite');
+  const store = tx.objectStore('classes');
+  const classes = await reqp(store.getAll());
+  if (classes.some((item) => item.id !== Number(id)
+    && item.name.trim().toLowerCase() === normalized.toLowerCase())) {
+    throw new Error('Cette classe existe déjà.');
+  }
+  const target = classes.find((item) => item.id === Number(id));
+  if (target) store.put({ ...target, name: normalized });
+  await txDone(tx);
+}
+
+export async function deleteClass(db, id) {
+  const tx = db.transaction(['classes', 'students'], 'readwrite');
+  const count = await reqp(
+    tx.objectStore('students').index('class_id').count(IDBKeyRange.only(Number(id))),
+  );
+  if (count > 0) {
+    throw new Error('Cette classe contient encore des élèves.');
+  }
+  tx.objectStore('classes').delete(Number(id));
   await txDone(tx);
 }
 
@@ -184,6 +408,7 @@ export async function convertAllGrades(db, factor) {
   await txDone(tx);
 }
 
+/** Vide les élèves, matières et notes, mais conserve les classes et les années. */
 export async function clearAll(db) {
   const tx = db.transaction(['students', 'subjects', 'grades'], 'readwrite');
   tx.objectStore('students').clear();

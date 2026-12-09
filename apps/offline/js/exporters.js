@@ -481,17 +481,41 @@ function subjectScaleOf(state, subject) {
   return value === 10 ? 10 : 20;
 }
 
+function classLabel(state, student) {
+  const klass = (state.classes || []).find((item) => item.id === Number(student.class_id));
+  return klass ? klass.name : 'Non affecté';
+}
+
+function formatBirthdate(value) {
+  if (!value) return '';
+  const parts = String(value).split('-');
+  if (parts.length !== 3) return value;
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+function sexLabel(value) {
+  if (value === 'F') return 'F';
+  if (value === 'M') return 'M';
+  return '';
+}
+
+function scopeTitle(state) {
+  const scope = state.scopeLabel || 'Toute l’école';
+  return state.activeYear ? `${scope} — ${state.activeYear}` : scope;
+}
+
 const TARGET_SCALE = 10;
 
 function buildNotesSheet(state, stats, ranks) {
   const n = state.subjects.length;
-  const totalCols = 8 + n;
+  const totalCols = 9 + n;
   const noteIndex = totalCols + 1;
   const ordered = [...state.students].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   const scales = state.subjects.map((subject) => subjectScaleOf(state, subject));
 
   const headers = [
-    cell('N°', 'hdr'), cell('Noms & Prénoms', 'hdr'), cell('Date de\nNaissance', 'hdr'), cell('Sexe', 'hdr'),
+    cell('N°', 'hdr'), cell('Noms & Prénoms', 'hdr'), cell('Classe', 'hdr'),
+    cell('Date de\nNaissance', 'hdr'), cell('Sexe', 'hdr'),
     ...state.subjects.map((s, i) => cell(`${s.name} (/${scales[i]})`, 'hdr')),
     cell('Total brut', 'hdrTotal'), cell(`Moyenne /${TARGET_SCALE}`, 'hdrAvg'), cell('Rang', 'hdrRank'), cell('Observation', 'hdrObs'),
   ];
@@ -516,13 +540,14 @@ function buildNotesSheet(state, stats, ranks) {
     const row = [
       cell(i + 1, even ? 'idx1' : 'idx2'),
       cell(s.name, 'data'),
-      cell('', 'dataCtr'),
-      cell('', 'dataCtr'),
+      cell(classLabel(state, s), 'dataCtr'),
+      cell(formatBirthdate(s.birthdate), 'dataCtr'),
+      cell(sexLabel(s.sex), 'dataCtr'),
       ...vals.map((v) => (v == null ? cell('', 'dataCtr') : cell(v, 'dataCtr'))),
       cell(total, even ? 'total1' : 'total2', 'Number', { kind: 'total', n }),
       cell(avg == null ? '' : avg, even ? 'avg1' : 'avg2', 'Number', avg == null ? null : { kind: 'averageOfSubjects', n, scales }),
       cell(ranks[s.id] ?? '', even ? 'rank1' : 'rank2'),
-      cell('', 'data'),
+      cell(s.notes || '', 'data'),
     ];
     if (i + 1 < notes.length) row[noteIndex] = cell(notes[i + 1], 'note', 'String', null, 1);
     rows.push(row);
@@ -530,27 +555,28 @@ function buildNotesSheet(state, stats, ranks) {
 
   return makeSheet('Notes', rows, {
     cols: Math.max(totalCols, noteIndex + 2),
-    widths: [6, 29, 13, 8, ...state.subjects.map(() => 11), 10, 10, 8, 23, 3, 38, 12],
+    widths: [6, 29, 14, 13, 8, ...state.subjects.map(() => 11), 10, 10, 8, 23, 3, 38, 12],
     heights: { 1: 30 },
-    freeze: { x: 2, y: 2 },
+    freeze: { x: 3, y: 2 },
     tabColor: 49,
   });
 }
 
 function buildResultsSheet(state, stats, ranks) {
   const n = state.subjects.length;
-  const totalCols = 8 + n;
+  const totalCols = 9 + n;
   const ordered = [...state.students].sort(averageComparator(stats));
   const scales = state.subjects.map((subject) => subjectScaleOf(state, subject));
 
   const headers = [
-    cell('N°', 'hdr'), cell('Noms & Prénoms', 'hdr'), cell('Date de\nNaissance', 'hdr'), cell('Sexe', 'hdr'),
+    cell('N°', 'hdr'), cell('Noms & Prénoms', 'hdr'), cell('Classe', 'hdr'),
+    cell('Date de\nNaissance', 'hdr'), cell('Sexe', 'hdr'),
     ...state.subjects.map((s, i) => cell(`${s.name} (/${scales[i]})`, 'hdr')),
     cell('Total brut', 'hdrTotal'), cell(`Moyenne /${TARGET_SCALE}`, 'hdrAvg'), cell('Rang', 'hdrRank'), cell('Observation', 'hdrObs'),
   ];
 
   const rows = [];
-  rows.push([cell('GESTIONNAIRE DE NOTES - RESULTATS FINAUX - CLASSEMENT', 'title', 'String', null, totalCols - 1)]);
+  rows.push([cell(`GESTIONNAIRE DE NOTES - RESULTATS - ${scopeTitle(state)}`, 'title', 'String', null, totalCols - 1)]);
   rows.push([cell(`Moyenne générale /${TARGET_SCALE} | Feuille de resultats consolides | Genere le ${new Date().toLocaleDateString('fr-FR')}`, 'sub', 'String', null, totalCols - 1)]);
   rows.push([]);
   rows.push([cell('ATTENTION : Cette feuille est un instantane en LECTURE SEULE - Elle ne se met pas a jour automatiquement. Reexportez apres modification des notes.', 'warnResults', 'String', null, totalCols - 1)]);
@@ -568,31 +594,36 @@ function buildResultsSheet(state, stats, ranks) {
     rows.push([
       cell(i + 1, even ? 'idx2' : 'idx1'),
       cell(s.name, textStyle),
-      cell('', ctrStyle),
-      cell('', ctrStyle),
+      cell(classLabel(state, s), ctrStyle),
+      cell(formatBirthdate(s.birthdate), ctrStyle),
+      cell(sexLabel(s.sex), ctrStyle),
       ...vals.map((v) => (v == null ? cell('', ctrStyle) : cell(v, ctrStyle))),
       cell(total, even ? 'total2' : 'total1', 'Number', { kind: 'total', n }),
       cell(avg == null ? '' : avg, even ? 'avg2' : 'avg1', 'Number', avg == null ? null : { kind: 'averageOfSubjects', n, scales }),
       cell(ranks[s.id] ?? '', even ? 'rank1' : 'rank2'),
-      cell('', textStyle),
+      cell(s.notes || '', textStyle),
     ]);
   });
 
   return makeSheet('Résultats', rows, {
     cols: totalCols,
-    widths: [6, 29, 14, 8, ...state.subjects.map(() => 11), 10, 10, 8, 23],
+    widths: [6, 29, 14, 14, 8, ...state.subjects.map(() => 11), 10, 10, 8, 23],
     heights: { 1: 38, 2: 20, 4: 18, 7: 30 },
-    freeze: { x: 4, y: 6 },
+    freeze: { x: 5, y: 6 },
     tabColor: 50,
   });
 }
 
 function buildConfigSheet(state) {
   const rows = [];
-  const heights = { 1: 34.5, 3: 25.5, 5: 25.5 };
+  const heights = { 1: 34.5 };
 
   rows.push([cell('CONFIGURATION DU SYSTEME', 'cfgTitle', 'String', null, 2)]);
-  rows.push([]);
+  rows.push([
+    cell('Année scolaire :', 'cfgLabel'),
+    cell(state.activeYear || '—', 'cfgValue'),
+    cell(state.scopeLabel || 'Toute l’école', 'cfgNote'),
+  ]);
   rows.push([
     cell('Moyenne générale :', 'cfgLabel'),
     cell(TARGET_SCALE, 'cfgCount'),
@@ -604,11 +635,15 @@ function buildConfigSheet(state) {
     cell(state.subjects.length, 'cfgCount'),
     cell('Liste des matières suivies dans ce classeur', 'cfgNote', 'String', null, 1),
   ]);
+  rows.push([
+    cell('Nombre d’élèves :', 'cfgLabel'),
+    cell(state.students.length, 'cfgCount'),
+    cell(`${state.scopeLabel || 'Toute l’école'} — ${state.activeYear || ''}`, 'cfgNote', 'String', null, 1),
+  ]);
   rows.push([]);
   rows.push([cell('Liste des matières', 'cfgSection', 'String', null, 2)]);
 
   state.subjects.forEach((s, i) => {
-    heights[7 + i] = 21.75;
     const scale = subjectScaleOf(state, s);
     rows.push([
       cell(`Matière ${i + 1}`, 'cfgSubject'),
@@ -617,9 +652,7 @@ function buildConfigSheet(state) {
     ]);
   });
 
-  const warningRow = 8 + state.subjects.length;
   rows.push([]);
-  heights[warningRow] = 25.5;
   rows.push([cell('ATTENTION : après avoir modifié une matière, réexportez le classeur pour mettre à jour les feuilles Notes et Résultats.', 'cfgWarn', 'String', null, 2)]);
 
   return makeSheet('Configuration', rows, {
@@ -631,12 +664,21 @@ function buildConfigSheet(state) {
 }
 
 export async function exportResultsExcel(state, stats) {
+  const blob = buildResultsWorkbook(state, stats);
+  const scope = String(state.scopeLabel || 'ecole')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'ecole';
+  const year = String(state.activeYear || '').replace(/[^0-9-]/g, '');
+  const suffix = year ? `${scope}-${year}` : scope;
+  return downloadBlob(`classement-notes-${suffix}-${stamp()}.xlsx`, blob, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+}
+
+export function buildResultsWorkbook(state, stats) {
   const { ranks } = computeRanks(state, stats);
-  const sheets = [
+  return buildXlsx([
     buildNotesSheet(state, stats, ranks),
     buildResultsSheet(state, stats, ranks),
     buildConfigSheet(state),
-  ];
-  const blob = buildXlsx(sheets);
-  return downloadBlob(`classement-notes-${stamp()}.xlsx`, blob, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  ]);
 }
