@@ -46,3 +46,6 @@ Thumbs.db
 
 # Node (future offline PWA tooling)
 node_modules/
+apps/desktop/build/
+apps/desktop/release/
+apps/desktop/web/

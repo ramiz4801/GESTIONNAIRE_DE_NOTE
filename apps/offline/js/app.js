@@ -1131,6 +1131,11 @@ function bind() {
 
 function updateNet() {
   const el = $('netStatus');
+  if (window.GDN_DESKTOP) {
+    el.textContent = 'Données locales';
+    el.className = 'pill online';
+    return;
+  }
   if (window.Capacitor?.isNativePlatform?.()) {
     el.textContent = 'Données locales';
     el.className = 'pill online';
@@ -1165,6 +1170,7 @@ async function registerSW() {
     msg(`Impossible d’ouvrir le stockage local : ${error.message}`, 'err');
     return;
   }
-  // Dans l'APK, les fichiers sont déjà embarqués : pas de Service Worker.
-  if (!window.Capacitor?.isNativePlatform?.()) await registerSW();
+  // Dans l'APK et l'application de bureau, les fichiers sont déjà embarqués :
+  // pas de Service Worker.
+  if (!window.Capacitor?.isNativePlatform?.() && !window.GDN_DESKTOP) await registerSW();
 })();

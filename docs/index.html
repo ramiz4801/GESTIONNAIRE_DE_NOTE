@@ -292,7 +292,7 @@
   <div class="wrap">
     <header class="top">
       <img class="logo" src="icon-192.png" alt="" width="46" height="46">
-      <div class="brand">Gestionnaire de Notes<span>Application Android hors ligne</span></div>
+      <div class="brand">Gestionnaire de Notes<span>Applications Android et Windows hors ligne</span></div>
     </header>
   </div>
 
@@ -302,7 +302,7 @@
         <div>
           <p class="eyebrow"><span class="dot"></span> Version 1.3.0 disponible</p>
           <h1 id="titre">Vos notes,<br><em>simplement.</em></h1>
-          <p class="lead">Gérez les élèves de chaque classe, suivez les résultats par année scolaire et gardez toute l’école sous contrôle, directement sur votre téléphone. L’application fonctionne entièrement hors ligne.</p>
+          <p class="lead">Gérez les élèves de chaque classe, suivez les résultats par année scolaire et gardez toute l’école sous contrôle, sur votre téléphone ou votre ordinateur. L’application fonctionne entièrement hors ligne.</p>
           <div class="actions">
             <a class="btn" href="https://github.com/ramiz4801/GESTIONNAIRE_DE_NOTE/releases/latest/download/Gestionnaire-de-Notes.apk">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -311,7 +311,8 @@
               </svg>
               Télécharger l’application
             </a>
-            <a class="link-quiet" href="https://github.com/ramiz4801/GESTIONNAIRE_DE_NOTE/releases/latest">Notes de version</a>
+            <a class="link-quiet" href="https://github.com/ramiz4801/GESTIONNAIRE_DE_NOTE/releases/tag/v1.3.0">Notes de version</a>
+            <a class="link-quiet" href="#ordinateur">Version Windows</a>
           </div>
           <ul class="meta">
             <li>Android 7.0+</li>
@@ -397,16 +398,41 @@
       </div>
     </section>
 
+    <section class="alt" aria-labelledby="ordinateur">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="ordinateur">Version ordinateur (Windows)</h2>
+          <p>La même application dans une fenêtre native, sans navigateur ni connexion Internet. Windows 10 ou 11 en 64 bits.</p>
+        </div>
+        <div class="actions">
+          <a class="btn" href="https://github.com/ramiz4801/GESTIONNAIRE_DE_NOTE/releases/download/v1.3.0/Gestionnaire-de-Notes-1.3.0-Setup.exe">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            Télécharger pour Windows (.exe)
+          </a>
+          <a class="link-quiet" href="https://github.com/ramiz4801/GESTIONNAIRE_DE_NOTE/releases/download/v1.3.0/Gestionnaire-de-Notes-1.3.0-Windows-x64-portable.zip">Version portable (.zip)</a>
+          <a class="link-quiet" href="https://github.com/ramiz4801/GESTIONNAIRE_DE_NOTE/blob/main/docs/desktop.md">Guide Windows</a>
+        </div>
+        <p class="privacy">Vos données restent sur votre ordinateur, dans <code>%APPDATA%\\Gestionnaire de Notes</code>. Le fichier n’étant pas signé, SmartScreen peut demander une confirmation au premier lancement.</p>
+      </div>
+    </section>
+
     <section class="alt" aria-labelledby="integrite">
       <div class="wrap">
         <div class="section-head">
           <h2 id="integrite">Vérifier le fichier</h2>
-          <p>Chaque version est signée avec la même clé. Vous pouvez contrôler l’empreinte SHA-256 du téléchargement.</p>
+          <p>Les fichiers Android sont signés avec la même clé. Pour chaque téléchargement, vous pouvez contrôler l’empreinte SHA-256 ci-dessous.</p>
         </div>
         <div class="integrity">
-          <strong>SHA-256 de la version 1.3.0</strong>
+          <strong>SHA-256 de la version Android 1.3.0</strong>
           <code class="hash">7613b1364baf56c985d4ce05e2a9382eef79834d014d257a85264549626f7075</code>
           <p><a href="https://github.com/ramiz4801/GESTIONNAIRE_DE_NOTE/releases/latest/download/Gestionnaire-de-Notes.apk.sha256">Télécharger le fichier d’empreinte</a></p>
+
+          <strong style="display:block;margin-top:22px">SHA-256 de la version Windows 1.3.0</strong>
+          <p style="margin:6px 0 0"><strong>Installateur :</strong> <code class="hash">c68528b51c8e46058fe3a37883f47f018497799478b15b91e2b049b7b9e69378</code></p>
+          <p style="margin:6px 0 0"><strong>Portable :</strong> <code class="hash">dd0e0721a3d469a34fcbce5b4ab0e6d0f1cc13d3e1e3e241b7612021f29b265a</code></p>
         </div>
         <h3 style="margin-top:28px">Mises à jour</h3>
         <p style="margin:0;color:var(--muted)">Installez la nouvelle version par-dessus l’ancienne : vos données sont conservées. Ne désinstallez pas l’application avant la mise à jour.</p>
