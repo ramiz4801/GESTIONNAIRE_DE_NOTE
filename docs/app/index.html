@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f766e">
+  <meta name="description" content="Gestionnaire de notes hors ligne pour l’école primaire : classes, élèves, notes, moyennes et classements.">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <title>Gestionnaire de Notes</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="app-header">
+    <a class="brand" href="#" aria-label="Gestionnaire de Notes, accueil">
+      <span class="brand-mark" aria-hidden="true">GN</span>
+      <span class="brand-text">
+        <strong>Gestionnaire de Notes</strong>
+        <span>Suivi scolaire hors ligne</span>
+      </span>
+    </a>
+    <div class="header-actions">
+      <span id="netStatus" class="pill">Hors ligne</span>
+      <button id="installBtn" class="btn btn-ghost btn-sm" type="button" hidden>Installer</button>
+    </div>
+  </header>
+
+  <main class="app-shell">
+    <div class="school-bar">
+      <label class="year-field" for="schoolYearSelect">
+        <span>Année scolaire</span>
+        <select id="schoolYearSelect" aria-label="Année scolaire active"></select>
+      </label>
+      <span id="scopeSummary" class="scope-summary">Toute l’école</span>
+    </div>
+
+    <section class="hero" aria-labelledby="heroTitle">
+      <div class="hero-copy">
+        <p class="eyebrow">École primaire · tableau de bord</p>
+        <h1 id="heroTitle">Votre école, simplement.</h1>
+        <p class="hero-text">Organisez les élèves par classe, adaptez le barème et le coefficient de chaque matière selon le niveau, et gardez l’ensemble de l’école sous contrôle. Vos données restent privées sur cet appareil.</p>
+        <div class="hero-actions">
+          <button class="btn btn-primary" type="button" data-go-tab="grades">Ajouter une note</button>
+          <button class="btn btn-soft" type="button" data-go-tab="students">Gérer les élèves</button>
+        </div>
+      </div>
+      <div class="scale-card">
+        <div class="scale-head">
+          <span class="scale-icon" aria-hidden="true">10</span>
+          <div>
+            <span class="scale-label">Moyenne générale sur 10</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <nav class="class-nav" aria-label="Filtrer par classe">
+      <div id="classChips" class="class-chips"></div>
+    </nav>
+
+    <section class="stats-grid" aria-label="Aperçu des résultats">
+      <article class="stat-card">
+        <span id="statClassLabel" class="stat-label">Moyenne de l’école</span>
+        <strong id="statClass" class="stat-value">—</strong>
+        <span class="stat-suffix">/10</span>
+      </article>
+      <article class="stat-card stat-card-best">
+        <span class="stat-label">Meilleur élève</span>
+        <strong id="statBest" class="stat-value stat-value-sm">—</strong>
+      </article>
+      <article class="stat-card stat-card-watch">
+        <span class="stat-label">Élève à suivre</span>
+        <strong id="statWorst" class="stat-value stat-value-sm">—</strong>
+      </article>
+    </section>
+
+    <nav class="tabs" role="tablist" aria-label="Navigation principale">
+      <button class="tab" id="tab-btn-results" role="tab" aria-selected="true" aria-controls="tab-results" data-tab="results" type="button">
+        <span class="tab-icon" aria-hidden="true">▤</span><span>Résultats</span>
+      </button>
+      <button class="tab" id="tab-btn-students" role="tab" aria-selected="false" aria-controls="tab-students" data-tab="students" type="button">
+        <span class="tab-icon" aria-hidden="true">◎</span><span>Élèves</span>
+      </button>
+      <button class="tab" id="tab-btn-subjects" role="tab" aria-selected="false" aria-controls="tab-subjects" data-tab="subjects" type="button">
+        <span class="tab-icon" aria-hidden="true">▦</span><span>Matières</span>
+      </button>
+      <button class="tab" id="tab-btn-grades" role="tab" aria-selected="false" aria-controls="tab-grades" data-tab="grades" type="button">
+        <span class="tab-icon" aria-hidden="true">✎</span><span>Notes</span>
+      </button>
+      <button class="tab" id="tab-btn-data" role="tab" aria-selected="false" aria-controls="tab-data" data-tab="data" type="button">
+        <span class="tab-icon" aria-hidden="true">⚙</span><span>Données</span>
+      </button>
+      <button class="tab" id="tab-btn-about" role="tab" aria-selected="false" aria-controls="tab-about" data-tab="about" type="button">
+        <span class="tab-icon" aria-hidden="true">ⓘ</span><span>À propos</span>
+      </button>
+    </nav>
+
+    <section id="tab-results" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-results">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Vue d’ensemble</p>
+          <h2>Résultats</h2>
+        </div>
+        <label class="search-field">
+          <span class="sr-only">Rechercher un élève</span>
+          <input id="search" type="search" placeholder="Rechercher un élève…" autocomplete="off">
+        </label>
+      </div>
+      <div class="table-card">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr id="theadRow"><th>Élève</th><th>Classe</th><th class="num">Moyenne /10</th><th class="num">Rang</th></tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h3>Synthèse par classe</h3>
+          <span id="classSummaryYear" class="badge">—</span>
+        </div>
+        <div class="table-wrap summary-table-wrap">
+          <table class="summary-table">
+            <thead>
+              <tr><th>Classe</th><th class="num">Effectif</th><th class="num">Moyenne</th><th>Meilleur élève</th></tr>
+            </thead>
+            <tbody id="classSummaryBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-students" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-students" hidden>
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Gestion</p>
+          <h2>Élèves</h2>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <h3>Ajouter un élève</h3>
+          <form id="studentForm" class="stack student-form">
+            <div class="form-grid">
+              <div class="field">
+                <label for="studentName">Nom et prénom</label>
+                <input id="studentName" name="studentName" placeholder="Ex. Aminata Traoré" autocomplete="off" required>
+              </div>
+              <div class="field">
+                <label for="studentClass">Classe</label>
+                <select id="studentClass" name="studentClass" required></select>
+              </div>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="studentSex">Sexe</label>
+                <select id="studentSex" name="studentSex">
+                  <option value="">Non précisé</option>
+                  <option value="F">Fille</option>
+                  <option value="M">Garçon</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="studentBirthdate">Date de naissance</label>
+                <input id="studentBirthdate" name="studentBirthdate" type="date">
+              </div>
+            </div>
+            <div class="field">
+              <label for="studentNotes">Observations</label>
+              <textarea id="studentNotes" name="studentNotes" rows="2" maxlength="500" placeholder="Facultatif : suivi, remarques…"></textarea>
+            </div>
+            <button class="btn btn-primary" type="submit">Ajouter l’élève</button>
+          </form>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h3>Élèves inscrits</h3>
+            <span id="studentsCount" class="count-badge">0</span>
+          </div>
+          <ul id="studentsList" class="list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-subjects" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-subjects" hidden>
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Gestion</p>
+          <h2>Matières</h2>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <h3>Ajouter une matière</h3>
+          <form id="subjectForm" class="stack">
+            <label for="subjectName">Nom de la matière</label>
+            <input id="subjectName" name="subjectName" placeholder="Ex. Mathématiques" autocomplete="off" required>
+            <label for="subjectScale">Barème par défaut</label>
+            <select id="subjectScale" name="subjectScale">
+              <option value="20" selected>Sur 20</option>
+              <option value="10">Sur 10</option>
+            </select>
+            <p class="card-text field-hint">Chaque classe pourra ensuite adapter le nom, le barème, le coefficient et l’arrondi.</p>
+            <button class="btn btn-primary" type="submit">Ajouter la matière</button>
+          </form>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h3>Catalogue des matières</h3>
+            <span id="subjectsCount" class="count-badge">0</span>
+          </div>
+          <ul id="subjectsList" class="list"></ul>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h3>Configuration par classe</h3>
+          <span id="classSubjectsCount" class="count-badge">0</span>
+        </div>
+        <div class="config-toolbar">
+          <label for="subjectClassSelect">Classe à configurer</label>
+          <select id="subjectClassSelect" aria-label="Classe dont on configure les matières"></select>
+        </div>
+        <p id="classSubjectsHint" class="card-text">Barème, coefficient et arrondi utilisés pour les élèves de la classe.</p>
+        <ul id="classSubjectsList" class="list class-subjects-list"></ul>
+      </div>
+    </section>
+
+    <section id="tab-grades" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-grades" hidden>
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Saisie et correction</p>
+          <h2>Notes</h2>
+        </div>
+      </div>
+      <div class="card form-card">
+        <h3>Ajouter une note</h3>
+        <form id="gradeForm" class="grade-form">
+          <div class="field">
+            <label for="gradeStudent">Élève</label>
+            <select id="gradeStudent" name="gradeStudent" required></select>
+          </div>
+          <div class="field">
+            <label for="gradeSubject">Matière</label>
+            <select id="gradeSubject" name="gradeSubject" required></select>
+          </div>
+          <div class="field">
+            <label id="gradeLabel" for="gradeValue">Note /20</label>
+            <input id="gradeValue" name="gradeValue" type="number" min="0" max="20" step="0.25" inputmode="decimal" placeholder="Ex. 15,5" required>
+          </div>
+          <button class="btn btn-primary grade-submit" type="submit">Enregistrer la note</button>
+        </form>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h3>Notes enregistrées</h3>
+          <span id="gradesCount" class="count-badge">0</span>
+        </div>
+        <label class="search-field grade-search">
+          <span class="sr-only">Rechercher une note</span>
+          <input id="gradeSearch" type="search" placeholder="Rechercher un élève ou une matière…" autocomplete="off">
+        </label>
+        <ul id="gradesList" class="list grades-list"></ul>
+        <div id="gradesPager" class="pager" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section id="tab-data" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-data" hidden>
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Sauvegarde et outils</p>
+          <h2>Données</h2>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <h3>Exporter les résultats</h3>
+          <p class="card-text">Générez un classeur Excel pour la classe sélectionnée ou toute l’école, avec les feuilles Notes, Résultats et Configuration.</p>
+          <button id="exportExcelBtn" class="btn btn-primary" type="button">Exporter Excel (.xlsx)</button>
+        </div>
+        <div class="card">
+          <h3>Outils</h3>
+          <p class="card-text">Chargez un jeu de démonstration ou repartez de zéro. Les classes et les années scolaires sont conservées.</p>
+          <div class="stack-sm">
+            <button id="seedBtn" class="btn btn-soft" type="button">Charger la démonstration</button>
+            <button id="resetBtn" class="btn btn-danger" type="button">Réinitialiser élèves, matières et notes</button>
+          </div>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="card">
+          <div class="card-head">
+            <h3>Classes</h3>
+            <span id="classesCount" class="count-badge">0</span>
+          </div>
+          <p class="card-text">Ajoutez, renommez ou supprimez les classes de l’école. Une classe contenant des élèves ne peut pas être supprimée.</p>
+          <form id="classForm" class="inline-add">
+            <input id="className" name="className" placeholder="Ex. CP1" maxlength="30" required aria-label="Nom de la nouvelle classe">
+            <button class="btn btn-primary" type="submit">Ajouter</button>
+          </form>
+          <ul id="classesList" class="list"></ul>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <h3>Années scolaires</h3>
+          </div>
+          <p class="card-text">Chaque année possède ses propres élèves. Les classes sont communes à toute l’école ; les matières du catalogue aussi, avec des réglages propres à chaque classe.</p>
+          <form id="yearForm" class="inline-add">
+            <input id="newYear" name="newYear" placeholder="2027-2028" pattern="[0-9]{4}-[0-9]{4}" maxlength="9" required aria-label="Nouvelle année scolaire">
+            <button class="btn btn-primary" type="submit">Créer</button>
+          </form>
+          <ul id="yearsList" class="list"></ul>
+        </div>
+      </div>
+      <div class="privacy-note">
+        <span aria-hidden="true">🔒</span>
+        <p><strong>Vos données restent sur cet appareil.</strong> Aucun compte, aucun serveur, aucune télémétrie.</p>
+      </div>
+    </section>
+
+    <section id="tab-about" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-about" hidden>
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">À propos</p>
+          <h2>Le créateur</h2>
+        </div>
+      </div>
+      <div class="card about-card">
+        <img class="about-avatar" src="img/profile.jpg" alt="Photo de Ramiz Bema Charaf Coulibaly" width="104" height="104">
+        <div class="about-copy">
+          <h3>Ramiz Bema Charaf Coulibaly</h3>
+          <p class="about-role">Économiste · Analyste de données</p>
+          <p class="about-bio">Master I en Macroéconomie et Gestion du Développement à l’UCAO-UUB.</p>
+          <ul class="about-meta">
+            <li>Bobo-Dioulasso, Burkina Faso</li>
+            <li><a href="mailto:coulibalyramiz@gmail.com">coulibalyramiz@gmail.com</a></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -31,6 +31,16 @@ python -m http.server 8080
 ```
 Puis ouvrir http://localhost:8080
 
+## Version web publiée (GitHub Pages)
+La nouvelle version est utilisable directement à l’adresse
+`https://ramiz4801.github.io/GESTIONNAIRE_DE_NOTE/app/`.
+La copie publiée se trouve dans `docs/app`. Après toute modification de
+`apps/offline`, resynchronisez-la avant de pousser :
+
+```bash
+rsync -a --delete --exclude dist --exclude README.md --exclude DIAGNOSTIC.md apps/offline/ docs/app/
+```
+
 ## Android (APK portable et Play Store)
 - Un APK installable hors ligne est fourni dans `apps/offline/dist/gestionnaire-notes.apk` (voir `docs/android-apk.md`).
 - Un AAB signé, prêt à être uploadé dans Play Console, est fourni dans `apps/android/release/gestionnaire-notes-play-store.aab` (voir `docs/play-store.md`).
