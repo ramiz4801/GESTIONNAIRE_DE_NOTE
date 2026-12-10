@@ -1,5 +1,9 @@
+import { normalizeScale, normalizeCoefficient, normalizeRounding } from './subjects.js';
+
 const DB_NAME = 'gestionnaire-notes-offline';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
+
+export { normalizeScale };
 
 export const UNASSIGNED_CLASS_ID = 7;
 
@@ -71,6 +75,14 @@ export async function openDB() {
         s.createIndex('student_subject', ['student_id', 'subject_id']);
       }
 
+      // Réglages des matières par classe (barème, coefficient, arrondi…).
+      if (!db.objectStoreNames.contains('class_subjects')) {
+        const s = db.createObjectStore('class_subjects', { keyPath: 'id', autoIncrement: true });
+        s.createIndex('class_id', 'class_id');
+        s.createIndex('subject_id', 'subject_id');
+        s.createIndex('class_subject', ['class_id', 'subject_id']);
+      }
+
       if (!db.objectStoreNames.contains('classes')) {
         const classStore = db.createObjectStore('classes', { keyPath: 'id', autoIncrement: true });
         classStore.createIndex('name', 'name', { unique: true });
@@ -115,18 +127,19 @@ async function all(db, store) {
 }
 
 export async function getAllData(db) {
-  const [students, subjects, grades, classes, settingsRows] = await Promise.all([
+  const [students, subjects, grades, classes, classSubjects, settingsRows] = await Promise.all([
     all(db, 'students'),
     all(db, 'subjects'),
     all(db, 'grades'),
     all(db, 'classes'),
+    all(db, 'class_subjects'),
     all(db, 'settings'),
   ]);
   students.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   subjects.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   classes.sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || a.name.localeCompare(b.name, 'fr'));
   const settings = Object.fromEntries(settingsRows.map((row) => [row.key, row.value]));
-  return { students, subjects, grades, classes, settings };
+  return { students, subjects, grades, classes, classSubjects, settings };
 }
 
 /** Garantit une année active et une liste d’années cohérente. */
@@ -203,10 +216,6 @@ export async function deleteSchoolYear(db, year) {
   settingsStore.put({ key: 'activeSchoolYear', value: active });
   await txDone(tx);
   return active;
-}
-
-export function normalizeScale(value) {
-  return Number(value) === 10 ? 10 : 20;
 }
 
 export async function addStudent(db, student) {
@@ -319,7 +328,7 @@ export async function renameClass(db, id, name) {
 }
 
 export async function deleteClass(db, id) {
-  const tx = db.transaction(['classes', 'students'], 'readwrite');
+  const tx = db.transaction(['classes', 'students', 'class_subjects'], 'readwrite');
   const count = await reqp(
     tx.objectStore('students').index('class_id').count(IDBKeyRange.only(Number(id))),
   );
@@ -327,6 +336,12 @@ export async function deleteClass(db, id) {
     throw new Error('Cette classe contient encore des élèves.');
   }
   tx.objectStore('classes').delete(Number(id));
+  const configStore = tx.objectStore('class_subjects');
+  const configReq = configStore.index('class_id').openCursor(IDBKeyRange.only(Number(id)));
+  configReq.onsuccess = () => {
+    const cursor = configReq.result;
+    if (cursor) { cursor.delete(); cursor.continue(); }
+  };
   await txDone(tx);
 }
 
@@ -384,12 +399,96 @@ export async function deleteStudent(db, id) {
 }
 
 export async function deleteSubject(db, id) {
-  const tx = db.transaction(['subjects', 'grades'], 'readwrite');
+  const tx = db.transaction(['subjects', 'grades', 'class_subjects'], 'readwrite');
   tx.objectStore('subjects').delete(Number(id));
   const gStore = tx.objectStore('grades');
   const idx = gStore.index('subject_id');
   const req = idx.openCursor(IDBKeyRange.only(Number(id)));
   req.onsuccess = () => { const c = req.result; if (c) { c.delete(); c.continue(); } };
+  const cStore = tx.objectStore('class_subjects');
+  const cIdx = cStore.index('subject_id');
+  const cReq = cIdx.openCursor(IDBKeyRange.only(Number(id)));
+  cReq.onsuccess = () => { const c = cReq.result; if (c) { c.delete(); c.continue(); } };
+  await txDone(tx);
+}
+
+/** Enregistre les réglages d'une matière pour une classe (création ou mise à jour). */
+export async function saveClassSubject(db, classId, subjectId, values = {}) {
+  if (values.coefficient != null
+    && (!Number.isFinite(Number(values.coefficient)) || Number(values.coefficient) < 0 || Number(values.coefficient) > 100)) {
+    throw new Error('Le coefficient doit être compris entre 0 et 100.');
+  }
+  const tx = db.transaction('class_subjects', 'readwrite');
+  const store = tx.objectStore('class_subjects');
+  const rows = await reqp(store.getAll());
+  const existing = rows.find((row) => (
+    Number(row.class_id) === Number(classId) && Number(row.subject_id) === Number(subjectId)
+  ));
+  const scale = normalizeScale(values.scale ?? existing?.scale);
+  const rawCoefficient = values.coefficient ?? existing?.coefficient;
+  const coefficient = normalizeCoefficient(rawCoefficient, scale);
+  const record = {
+    class_id: Number(classId),
+    subject_id: Number(subjectId),
+    name: String(values.name ?? existing?.name ?? '').trim().slice(0, 100),
+    scale,
+    coefficient,
+    active: 'active' in values ? values.active !== false : existing?.active !== false,
+    counts: 'counts' in values ? values.counts !== false : existing?.counts !== false,
+    rounding: normalizeRounding(values.rounding ?? existing?.rounding),
+  };
+  if (existing) store.put({ ...existing, ...record });
+  else store.add(record);
+  await txDone(tx);
+}
+
+/** Supprime la configuration d'une classe : retour aux valeurs par défaut. */
+export async function resetClassSubject(db, classId, subjectId) {
+  const tx = db.transaction('class_subjects', 'readwrite');
+  const store = tx.objectStore('class_subjects');
+  const rows = await reqp(store.getAll());
+  const existing = rows.find((row) => (
+    Number(row.class_id) === Number(classId) && Number(row.subject_id) === Number(subjectId)
+  ));
+  if (existing) store.delete(existing.id);
+  await txDone(tx);
+}
+
+/** Convertit les notes d'une matière pour les seuls élèves d'une classe. */
+export async function convertClassSubjectGrades(db, classId, subjectId, factor) {
+  const tx = db.transaction(['grades', 'students'], 'readwrite');
+  const students = await reqp(
+    tx.objectStore('students').index('class_id').getAll(IDBKeyRange.only(Number(classId))),
+  );
+  const studentIds = new Set(students.map((student) => Number(student.id)));
+  const store = tx.objectStore('grades');
+  const req = store.index('subject_id').openCursor(IDBKeyRange.only(Number(subjectId)));
+  req.onsuccess = () => {
+    const cursor = req.result;
+    if (!cursor) return;
+    if (studentIds.has(Number(cursor.value.student_id))) {
+      const converted = Math.round(Number(cursor.value.value) * factor * 100) / 100;
+      cursor.update({ ...cursor.value, value: converted });
+    }
+    cursor.continue();
+  };
+  await txDone(tx);
+}
+
+/** Convertit les notes d'une matière pour un seul élève (changement de classe). */
+export async function convertStudentGrades(db, studentId, subjectId, factor) {
+  const tx = db.transaction('grades', 'readwrite');
+  const store = tx.objectStore('grades');
+  const req = store.index('student_id').openCursor(IDBKeyRange.only(Number(studentId)));
+  req.onsuccess = () => {
+    const cursor = req.result;
+    if (!cursor) return;
+    if (Number(cursor.value.subject_id) === Number(subjectId)) {
+      const converted = Math.round(Number(cursor.value.value) * factor * 100) / 100;
+      cursor.update({ ...cursor.value, value: converted });
+    }
+    cursor.continue();
+  };
   await txDone(tx);
 }
 
@@ -408,11 +507,12 @@ export async function convertAllGrades(db, factor) {
   await txDone(tx);
 }
 
-/** Vide les élèves, matières et notes, mais conserve les classes et les années. */
+/** Vide les élèves, matières, notes et réglages par classe, mais conserve classes et années. */
 export async function clearAll(db) {
-  const tx = db.transaction(['students', 'subjects', 'grades'], 'readwrite');
+  const tx = db.transaction(['students', 'subjects', 'grades', 'class_subjects'], 'readwrite');
   tx.objectStore('students').clear();
   tx.objectStore('subjects').clear();
   tx.objectStore('grades').clear();
+  tx.objectStore('class_subjects').clear();
   await txDone(tx);
 }

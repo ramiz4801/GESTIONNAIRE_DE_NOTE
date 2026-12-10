@@ -12,7 +12,7 @@ L’application enregistre localement, dans le stockage privé fourni par Androi
 
 - les noms et prénoms des élèves ;
 - les matières et les notes ;
-- le barème d’affichage choisi (/10 ou /20).
+- les réglages de matières par classe : nom affiché, barème (/10 ou /20), coefficient, arrondi et prise en compte dans la moyenne.
 
 Les moyennes et classements sont calculés à chaque affichage et ne sont pas persistés. Ces données ne quittent pas l’appareil. Il n’existe ni compte utilisateur, ni identifiant publicitaire, ni télémétrie, ni service d’analyse.
 

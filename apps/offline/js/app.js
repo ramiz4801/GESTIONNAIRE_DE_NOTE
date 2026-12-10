@@ -8,14 +8,11 @@ import {
   deleteStudent,
   deleteSubject,
   clearAll,
-  updateSubjectScale,
   updateStudent,
   updateSubjectName,
   updateGrade,
   deleteGrade,
   ensureSubjectScales,
-  convertSubjectGrades,
-  normalizeScale,
   addClass,
   renameClass,
   deleteClass,
@@ -24,7 +21,20 @@ import {
   deleteSchoolYear,
   currentSchoolYear,
   UNASSIGNED_CLASS_ID,
+  saveClassSubject,
+  resetClassSubject,
+  convertClassSubjectGrades,
+  convertStudentGrades,
 } from './db.js';
+import {
+  classSubjectEntries,
+  classSubjectConfig,
+  subjectsForClass,
+  scopeSubjects,
+  roundSubjectAverage,
+  weightedGeneralAverage,
+  normalizeScale,
+} from './subjects.js';
 import { exportResultsExcel } from './exporters.js';
 
 const SCALE_KEY = 'gdn-scale';
@@ -39,6 +49,7 @@ let state = {
   subjects: [],
   grades: [],
   classes: [],
+  classSubjects: [],
   settings: {},
   defaultScale: 20,
   activeYear: '',
@@ -77,10 +88,6 @@ function storeClassFilter(value) {
   } catch (_) {
     // Stockage local indisponible : le filtre reste valable pour la session.
   }
-}
-
-function subjectScale(subject, data = state) {
-  return normalizeScale(subject.scale || data.defaultScale);
 }
 
 function studentYear(student) {
@@ -155,26 +162,25 @@ function compute(data, students = data.students) {
   const gradeIndex = buildGradeIndex(data.grades);
   const studentStats = {};
   for (const student of students) {
-    let sum = 0;
-    let coefficient = 0;
+    const weighted = [];
     const perSubject = {};
-    const perSubjectScale = {};
     for (const subject of data.subjects) {
+      const config = classSubjectConfig(data, student.class_id, subject.id);
+      if (!config || !config.active) continue;
       const bucket = gradeIndex.get(`${Number(student.id)}|${Number(subject.id)}`);
-      if (bucket && bucket.count) {
-        const average = bucket.sum / bucket.count;
-        const scale = subjectScale(subject, data);
-        perSubject[subject.id] = average;
-        perSubjectScale[subject.id] = scale;
-        // Une matière /20 compte coefficient 2, une matière /10 coefficient 1.
-        sum += average;
-        coefficient += scale / 10;
-      }
+      if (!bucket || !bucket.count) continue;
+      const average = roundSubjectAverage(bucket.sum / bucket.count, config);
+      perSubject[subject.id] = average;
+      weighted.push({
+        average,
+        scale: config.scale,
+        coefficient: config.coefficient,
+        counts: config.counts,
+      });
     }
     studentStats[student.id] = {
-      average: coefficient ? Math.min(10, sum / coefficient) : null,
+      average: weightedGeneralAverage(weighted),
       perSubject,
-      perSubjectScale,
     };
   }
 
@@ -351,16 +357,22 @@ function renderStudents(yearStudents) {
     : `<li class="empty">${yearStudents.length ? 'Aucun élève dans cette classe.' : 'Aucun élève pour cette année scolaire.'}</li>`;
 }
 
+function formatCoefficient(value) {
+  return Number(value).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+}
+
 function renderSubjects() {
   $('subjectsCount').textContent = String(state.subjects.length);
   $('subjectsList').innerHTML = state.subjects.length
     ? state.subjects.map((subject) => {
-        const scale = subjectScale(subject);
+        const scale = normalizeScale(subject.scale);
         return `
         <li class="subject-row list-item">
           <details class="list-edit">
             <summary>
-              <span class="list-main">${esc(subject.name)}</span>
+              <span class="list-main">
+                <span>${esc(subject.name)} <span class="meta">· barème /${scale} par défaut</span></span>
+              </span>
               <span class="icon-btn edit" aria-hidden="true" title="Renommer">✎</span>
             </summary>
             <form class="edit-form" data-save-subject="${subject.id}">
@@ -368,14 +380,117 @@ function renderSubjects() {
               <button class="btn btn-primary btn-sm" type="submit">Enregistrer</button>
             </form>
           </details>
-          <select class="scale-select" data-subject-scale="${subject.id}" aria-label="Barème de ${esc(subject.name)}">
-            <option value="10"${scale === 10 ? ' selected' : ''}>/10</option>
-            <option value="20"${scale === 20 ? ' selected' : ''}>/20</option>
-          </select>
           <button class="icon-btn" type="button" data-del-subject="${subject.id}" aria-label="Supprimer ${esc(subject.name)}" title="Supprimer">✕</button>
         </li>`;
       }).join('')
     : '<li class="empty">Aucune matière pour le moment.</li>';
+  renderClassSubjects();
+}
+
+function renderClassSubjects() {
+  const select = $('subjectClassSelect');
+  if (!select) return;
+  const previous = select.value || (state.classFilter !== 'all' ? String(state.classFilter) : '');
+  select.innerHTML = state.classes.length
+    ? state.classes.map((klass) => `<option value="${klass.id}">${esc(klass.name)}</option>`).join('')
+    : '<option value="">Aucune classe</option>';
+  const wanted = state.classes.some((klass) => String(klass.id) === previous)
+    ? previous
+    : (state.classes[0] ? String(state.classes[0].id) : '');
+  if (wanted) select.value = wanted;
+  const classId = Number(select.value);
+  const classItem = state.classes.find((klass) => klass.id === classId);
+  const entries = classItem ? classSubjectEntries(state, classId) : [];
+  const activeCount = entries.filter((entry) => entry.config.active).length;
+  $('classSubjectsCount').textContent = classItem ? `${activeCount}/${entries.length}` : '0';
+  $('classSubjectsHint').textContent = classItem
+    ? `Barème, coefficient et arrondi utilisés pour les élèves de ${classItem.name}.`
+    : 'Ajoutez une classe pour configurer ses matières.';
+
+  $('classSubjectsList').innerHTML = !classItem
+    ? '<li class="empty">Aucune classe disponible.</li>'
+    : (entries.length ? entries.map((entry) => {
+      const config = entry.config;
+      const overridden = (state.classSubjects || []).some((row) => (
+        Number(row.class_id) === classId && Number(row.subject_id) === Number(entry.id)
+      ));
+      const details = [`/${config.scale}`, `coef ${formatCoefficient(config.coefficient)}`];
+      if (!config.counts) details.push('hors moyenne');
+      if (config.rounding) details.push(`arrondi ${formatCoefficient(config.rounding)}`);
+      if (!config.active) details.push('non suivie');
+      return `
+      <li class="subject-row list-item${config.active ? '' : ' subject-row-off'}">
+        <details class="list-edit">
+          <summary>
+            <span class="list-main">
+              <span>${esc(config.name)}</span>
+              <span class="list-sub">${details.join(' · ')}</span>
+            </span>
+            <span class="icon-btn edit" aria-hidden="true" title="Configurer">✎</span>
+          </summary>
+          <form class="edit-form edit-form-subject" data-save-class-subject="${entry.id}" data-class-id="${classId}">
+            <div class="edit-grid">
+              <label>Nom affiché
+                <input name="name" value="${esc(config.name)}" maxlength="100" required aria-label="Nom affiché de ${esc(entry.name)} en ${esc(classItem.name)}">
+              </label>
+              <label>Barème
+                <select name="scale">
+                  <option value="10"${config.scale === 10 ? ' selected' : ''}>Sur 10</option>
+                  <option value="20"${config.scale === 20 ? ' selected' : ''}>Sur 20</option>
+                </select>
+              </label>
+              <label>Coefficient
+                <input name="coefficient" type="number" min="0" max="100" step="0.1" value="${config.coefficient}" inputmode="decimal" aria-label="Coefficient de ${esc(entry.name)}">
+              </label>
+              <label>Arrondi de la moyenne
+                <select name="rounding">
+                  <option value="0"${config.rounding === 0 ? ' selected' : ''}>Aucun</option>
+                  <option value="0.25"${config.rounding === 0.25 ? ' selected' : ''}>0,25 point</option>
+                  <option value="0.5"${config.rounding === 0.5 ? ' selected' : ''}>0,5 point</option>
+                  <option value="1"${config.rounding === 1 ? ' selected' : ''}>1 point</option>
+                </select>
+              </label>
+            </div>
+            <label class="check-line">
+              <input type="checkbox" name="counts"${config.counts ? ' checked' : ''}> Compte dans la moyenne générale
+            </label>
+            <label class="check-line">
+              <input type="checkbox" name="active"${config.active ? ' checked' : ''}> Matière suivie dans cette classe
+            </label>
+            <div class="form-actions">
+              <button class="btn btn-primary btn-sm" type="submit">Enregistrer</button>
+              ${overridden ? `<button class="btn btn-soft btn-sm" type="button" data-reset-class-subject="${entry.id}" data-class-id="${classId}">Réinitialiser</button>` : ''}
+            </div>
+          </form>
+        </details>
+      </li>`;
+    }).join('') : '<li class="empty">Ajoutez d’abord une matière au catalogue.</li>');
+}
+
+function availableGradeSubjects() {
+  const studentId = Number($('gradeStudent').value);
+  const student = state.students.find((item) => item.id === studentId);
+  if (student) return subjectsForClass(state, student.class_id);
+  return state.subjects.map((subject) => ({
+    ...subject,
+    name: subject.name,
+    config: null,
+    fallbackScale: normalizeScale(subject.scale),
+  }));
+}
+
+function renderGradeSubjectOptions() {
+  const previous = $('gradeSubject').value;
+  const subjects = availableGradeSubjects();
+  $('gradeSubject').innerHTML = '<option value="">Choisir une matière</option>'
+    + subjects.map((subject) => {
+      const scale = subject.config ? subject.config.scale : subject.fallbackScale;
+      return `<option value="${subject.id}">${esc(subject.name)} (/${scale})</option>`;
+    }).join('');
+  if (subjects.some((subject) => String(subject.id) === previous)) {
+    $('gradeSubject').value = previous;
+  }
+  updateGradeInput();
 }
 
 function renderGrades() {
@@ -391,20 +506,19 @@ function renderGrades() {
     $('gradeStudent').value = previousStudent;
   }
 
-  const previousSubject = $('gradeSubject').value;
-  $('gradeSubject').innerHTML = '<option value="">Choisir une matière</option>'
-    + state.subjects.map((subject) => {
-      const scale = subjectScale(subject);
-      return `<option value="${subject.id}">${esc(subject.name)} (/${scale})</option>`;
-    }).join('');
-  if (state.subjects.some((subject) => String(subject.id) === previousSubject)) {
-    $('gradeSubject').value = previousSubject;
-  }
-  updateGradeInput();
+  renderGradeSubjectOptions();
 
   const studentById = new Map(state.students.map((student) => [student.id, student]));
   const subjectById = new Map(state.subjects.map((subject) => [subject.id, subject]));
   const scopedIds = new Set(scoped.map((student) => student.id));
+  const subjectLabel = (student, subjectId) => {
+    const config = classSubjectConfig(state, student.class_id, subjectId);
+    const subject = subjectById.get(subjectId);
+    return {
+      name: config?.name || subject?.name || '',
+      scale: config?.scale || normalizeScale(subject?.scale),
+    };
+  };
   const sortedGrades = state.grades
     .filter((grade) => scopedIds.has(grade.student_id))
     .sort((a, b) => {
@@ -419,9 +533,10 @@ function renderGrades() {
   const query = ($('gradeSearch')?.value || '').trim().toLowerCase();
   const filteredGrades = query
     ? sortedGrades.filter((grade) => {
-      const student = studentById.get(grade.student_id)?.name || '';
-      const subject = subjectById.get(grade.subject_id)?.name || '';
-      return `${student} ${subject}`.toLowerCase().includes(query);
+      const student = studentById.get(grade.student_id);
+      const studentName = student?.name || '';
+      const subjectName = student ? subjectLabel(student, grade.subject_id).name : '';
+      return `${studentName} ${subjectName}`.toLowerCase().includes(query);
     })
     : sortedGrades;
   const pageCount = Math.max(1, Math.ceil(filteredGrades.length / GRADES_PAGE_SIZE));
@@ -433,26 +548,25 @@ function renderGrades() {
   $('gradesList').innerHTML = pageGrades.length
     ? pageGrades.map((grade) => {
         const student = studentById.get(grade.student_id);
-        const subject = subjectById.get(grade.subject_id);
-        if (!student || !subject) return '';
-        const scale = subjectScale(subject);
+        if (!student) return '';
+        const { name, scale } = subjectLabel(student, grade.subject_id);
         return `
         <li class="grade-row list-item">
           <details class="list-edit">
             <summary>
               <span class="list-main">
-                <span>${esc(student.name)} <span class="meta">· ${esc(subject.name)}</span></span>
+                <span>${esc(student.name)} <span class="meta">· ${esc(name)}</span></span>
                 <span class="list-sub">${esc(classNameOf(student))}</span>
               </span>
               <strong class="grade-value">${Number(grade.value).toFixed(2)} <span class="meta">/${scale}</span></strong>
               <span class="icon-btn edit" aria-hidden="true" title="Modifier">✎</span>
             </summary>
             <form class="edit-form" data-save-grade="${grade.id}">
-              <input name="value" type="number" min="0" max="${scale}" step="0.25" value="${Number(grade.value)}" required inputmode="decimal" aria-label="Note de ${esc(student.name)} en ${esc(subject.name)} sur ${scale}">
+              <input name="value" type="number" min="0" max="${scale}" step="0.25" value="${Number(grade.value)}" required inputmode="decimal" aria-label="Note de ${esc(student.name)} en ${esc(name)} sur ${scale}">
               <button class="btn btn-primary btn-sm" type="submit">Enregistrer</button>
             </form>
           </details>
-          <button class="icon-btn" type="button" data-del-grade="${grade.id}" aria-label="Supprimer la note de ${esc(student.name)} en ${esc(subject.name)}" title="Supprimer">✕</button>
+          <button class="icon-btn" type="button" data-del-grade="${grade.id}" aria-label="Supprimer la note de ${esc(student.name)} en ${esc(name)}" title="Supprimer">✕</button>
         </li>`;
       }).join('')
     : `<li class="empty">${sortedGrades.length ? 'Aucune note ne correspond à la recherche.' : 'Aucune note pour cette sélection.'}</li>`;
@@ -470,11 +584,12 @@ function renderGrades() {
 function renderResults(stats, yearStats) {
   const query = $('search').value.trim().toLowerCase();
   const scoped = scopedStudentsOf();
+  const columns = scopeSubjects(state, state.classFilter);
 
   const headers = ['<th>Élève</th>', '<th>Classe</th>']
-    .concat(state.subjects.map((subject) => {
-      const scale = subjectScale(subject);
-      return `<th class="num">${esc(subject.name)} <span class="th-scale">/${scale}</span></th>`;
+    .concat(columns.map((column) => {
+      const scale = column.config?.scale;
+      return `<th class="num">${esc(column.name)}${scale ? ` <span class="th-scale">/${scale}</span>` : ''}</th>`;
     }))
     .concat(['<th class="num">Moyenne /10</th>', '<th class="num">Rang</th>']);
   $('theadRow').innerHTML = headers.join('');
@@ -486,9 +601,11 @@ function renderResults(stats, yearStats) {
   $('tbody').innerHTML = filtered.length
     ? filtered.map((student) => {
         const studentStat = stats.studentStats[student.id];
-        const cells = state.subjects.map((subject) => {
-          const value = studentStat.perSubject[subject.id];
-          return `<td class="num">${value != null ? value.toFixed(2) : '—'}</td>`;
+        const cells = columns.map((column) => {
+          const config = classSubjectConfig(state, student.class_id, column.id);
+          const value = studentStat.perSubject[column.id];
+          if (!config || !config.active || value == null) return '<td class="num">—</td>';
+          return `<td class="num" title="${esc(config.name)} : ${value.toFixed(2)}/${config.scale}">${value.toFixed(2)}</td>`;
         }).join('');
         return `<tr>
           <td>${esc(student.name)}</td>
@@ -498,7 +615,7 @@ function renderResults(stats, yearStats) {
           <td class="num">${stats.ranks[student.id] ?? '—'}</td>
         </tr>`;
       }).join('')
-    : `<tr><td colspan="${4 + state.subjects.length}" class="empty-cell">${emptyMessage}</td></tr>`;
+    : `<tr><td colspan="${4 + columns.length}" class="empty-cell">${emptyMessage}</td></tr>`;
 
   const yearStudents = yearStudentsOf();
   const rows = state.classes
@@ -606,11 +723,13 @@ function render() {
 }
 
 function updateGradeInput() {
-  const selected = state.subjects.find((subject) => String(subject.id) === $('gradeSubject').value);
-  const scale = selected ? subjectScale(selected) : state.defaultScale;
+  const student = state.students.find((item) => String(item.id) === $('gradeStudent').value);
+  const subject = state.subjects.find((item) => String(item.id) === $('gradeSubject').value);
+  const config = student && subject ? classSubjectConfig(state, student.class_id, subject.id) : null;
+  const scale = config?.scale || normalizeScale(subject?.scale || state.defaultScale);
   $('gradeValue').max = String(scale);
   $('gradeValue').placeholder = `Ex. ${scale === 10 ? '7,5' : '15,5'}`;
-  $('gradeLabel').textContent = `Note /${scale}`;
+  $('gradeLabel').textContent = config?.name ? `Note /${scale} · ${config.name}` : `Note /${scale}`;
   if (Number($('gradeValue').value) > scale) $('gradeValue').value = '';
 }
 
@@ -679,27 +798,67 @@ async function handleExport(task, okMessage) {
   }
 }
 
-async function changeSubjectScale(id, next) {
-  const subject = state.subjects.find((item) => item.id === Number(id));
-  if (!subject) return;
-  const wanted = normalizeScale(next);
-  const current = subjectScale(subject);
-  if (wanted === current) return;
-  const hasGrades = state.grades.some((grade) => grade.subject_id === Number(id));
-  const example = wanted === 10 ? '15/20 devient 7,5/10' : '7,5/10 devient 15/20';
-  if (hasGrades && !confirm(
-    `Passer « ${subject.name} » sur ${wanted} ? Ses notes seront converties (ex. ${example}).`
-  )) {
-    render();
+async function saveClassSubjectForm(form) {
+  const classId = Number(form.getAttribute('data-class-id'));
+  const subjectId = Number(form.getAttribute('data-save-class-subject'));
+  const subject = state.subjects.find((item) => item.id === subjectId);
+  const klass = state.classes.find((item) => item.id === classId);
+  if (!subject || !klass) {
+    msg('Matière ou classe introuvable.', 'err');
     return;
   }
+  const name = form.querySelector('input[name="name"]').value.trim();
+  const scale = normalizeScale(form.querySelector('select[name="scale"]').value);
+  const rawCoefficient = form.querySelector('input[name="coefficient"]').value.replace(',', '.');
+  const coefficient = Number.parseFloat(rawCoefficient);
+  const rounding = Number(form.querySelector('select[name="rounding"]').value);
+  const counts = form.querySelector('input[name="counts"]').checked;
+  const active = form.querySelector('input[name="active"]').checked;
+  if (!name) {
+    msg('Le nom affiché ne peut pas être vide.', 'err');
+    return;
+  }
+  if (!Number.isFinite(coefficient) || coefficient < 0 || coefficient > 100) {
+    msg('Le coefficient doit être compris entre 0 et 100.', 'err');
+    return;
+  }
+  const previous = classSubjectConfig(state, classId, subjectId);
+  if (previous && scale !== previous.scale) {
+    const studentIds = new Set(
+      state.students.filter((student) => Number(student.class_id) === classId).map((student) => student.id),
+    );
+    const affected = state.grades.filter((grade) => (
+      Number(grade.subject_id) === subjectId && studentIds.has(Number(grade.student_id))
+    )).length;
+    const example = scale === 10 ? '15/20 devient 7,5/10' : '7,5/10 devient 15/20';
+    if (affected && !confirm(
+      `Passer « ${subject.name} » sur ${scale} pour ${klass.name} ? ${affected} note${affected > 1 ? 's' : ''} seront converties (ex. ${example}).`,
+    )) {
+      render();
+      return;
+    }
+    if (affected) {
+      try {
+        await convertClassSubjectGrades(db, classId, subjectId, scale / previous.scale);
+      } catch (error) {
+        msg(`Impossible de convertir les notes : ${error.message}`, 'err');
+        return;
+      }
+    }
+  }
   try {
-    if (hasGrades) await convertSubjectGrades(db, id, wanted / current);
-    await updateSubjectScale(db, id, wanted);
+    await saveClassSubject(db, classId, subjectId, {
+      name: name === subject.name ? '' : name,
+      scale,
+      coefficient,
+      active,
+      counts,
+      rounding,
+    });
     await refresh();
-    msg(`Barème de ${subject.name} passé sur ${wanted}.`, 'ok');
+    msg(`Réglages de ${name} enregistrés pour ${klass.name}.`, 'ok');
   } catch (error) {
-    msg(`Impossible de changer le barème : ${error.message}`, 'err');
+    msg(`Impossible d’enregistrer les réglages : ${error.message}`, 'err');
   }
 }
 
@@ -839,6 +998,7 @@ function bind() {
   });
 
   $('gradeSubject').addEventListener('change', updateGradeInput);
+  $('gradeStudent').addEventListener('change', renderGradeSubjectOptions);
 
   $('gradeForm').addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -849,8 +1009,16 @@ function bind() {
       msg('Choisissez un élève, une matière et saisissez une note.', 'err');
       return;
     }
+    const student = state.students.find((item) => String(item.id) === studentId);
     const selectedSubject = state.subjects.find((subject) => String(subject.id) === subjectId);
-    const max = selectedSubject ? subjectScale(selectedSubject) : state.defaultScale;
+    const config = student && selectedSubject
+      ? classSubjectConfig(state, student.class_id, subjectId)
+      : null;
+    if (config && !config.active) {
+      msg(`Cette matière n’est pas suivie en ${classNameOf(student)}.`, 'err');
+      return;
+    }
+    const max = config?.scale || normalizeScale(selectedSubject?.scale || state.defaultScale);
     if (value < 0 || value > max) {
       msg(`La note doit être comprise entre 0 et ${max}.`, 'err');
       return;
@@ -882,6 +1050,7 @@ function bind() {
     const deleteClassBtn = event.target.closest('[data-del-class]');
     const deleteYearBtn = event.target.closest('[data-del-year]');
     const activateYearBtn = event.target.closest('[data-activate-year]');
+    const resetClassSubjectBtn = event.target.closest('[data-reset-class-subject]');
 
     if (gradePageBtn) {
       gradePage += gradePageBtn.getAttribute('data-grade-page') === 'next' ? 1 : -1;
@@ -893,6 +1062,10 @@ function bind() {
       storeClassFilter(state.classFilter);
       gradePage = 1;
       $('gradeSearch').value = '';
+      if (activeTab === 'subjects' && state.classFilter !== 'all') {
+        const select = $('subjectClassSelect');
+        if (select) select.value = state.classFilter;
+      }
       render();
       return;
     }
@@ -955,6 +1128,38 @@ function bind() {
         }
       }
     }
+    if (resetClassSubjectBtn) {
+      const classId = Number(resetClassSubjectBtn.getAttribute('data-class-id'));
+      const subjectId = Number(resetClassSubjectBtn.getAttribute('data-reset-class-subject'));
+      const subject = state.subjects.find((item) => item.id === subjectId);
+      const klass = state.classes.find((item) => item.id === classId);
+      if (!subject || !klass) return;
+      const previous = classSubjectConfig(state, classId, subjectId);
+      const baseScale = normalizeScale(subject.scale);
+      const needsConversion = previous && previous.scale !== baseScale;
+      const affected = needsConversion
+        ? state.grades.filter((grade) => (
+          Number(grade.subject_id) === subjectId
+          && state.students.some((student) => (
+            Number(student.id) === Number(grade.student_id) && Number(student.class_id) === classId
+          ))
+        )).length
+        : 0;
+      const example = baseScale === 10 ? '15/20 devient 7,5/10' : '7,5/10 devient 15/20';
+      const question = affected
+        ? `Réinitialiser « ${subject.name} » pour ${klass.name} ? ${affected} note${affected > 1 ? 's' : ''} seront converties vers le barème par défaut /${baseScale} (ex. ${example}).`
+        : `Réinitialiser les réglages de « ${subject.name} » pour ${klass.name} ?`;
+      if (confirm(question)) {
+        try {
+          if (affected) await convertClassSubjectGrades(db, classId, subjectId, baseScale / previous.scale);
+          await resetClassSubject(db, classId, subjectId);
+          await refresh();
+          msg(`Réglages réinitialisés pour ${klass.name}.`, 'ok');
+        } catch (error) {
+          msg(`Impossible de réinitialiser : ${error.message}`, 'err');
+        }
+      }
+    }
   });
 
   document.body.addEventListener('submit', async (event) => {
@@ -963,7 +1168,8 @@ function bind() {
     const saveSubjectId = form.getAttribute('data-save-subject');
     const saveGradeId = form.getAttribute('data-save-grade');
     const saveClassId = form.getAttribute('data-save-class');
-    if (!saveStudentId && !saveSubjectId && !saveGradeId && !saveClassId) return;
+    const saveClassSubjectId = form.getAttribute('data-save-class-subject');
+    if (!saveStudentId && !saveSubjectId && !saveGradeId && !saveClassId && !saveClassSubjectId) return;
     event.preventDefault();
 
     if (saveStudentId) {
@@ -992,7 +1198,33 @@ function bind() {
         msg('Un élève de cette classe porte déjà ce nom.', 'err');
         return;
       }
+      const conversions = Number(student.class_id) === classId
+        ? []
+        : state.subjects.map((subject) => ({
+          subject,
+          from: classSubjectConfig(state, student.class_id, subject.id),
+          to: classSubjectConfig(state, classId, subject.id),
+        })).filter(({ subject, from, to }) => (
+          from && to && to.active && from.scale !== to.scale
+          && state.grades.some((grade) => (
+            Number(grade.student_id) === Number(student.id) && Number(grade.subject_id) === Number(subject.id)
+          ))
+        ));
+      if (conversions.length) {
+        const details = conversions
+          .map(({ subject, from, to }) => `${subject.name} (/${from.scale} → /${to.scale})`)
+          .join(', ');
+        if (!confirm(
+          `Changer ${student.name} de classe convertit ses notes : ${details}. Continuer ?`,
+        )) {
+          render();
+          return;
+        }
+      }
       try {
+        for (const { subject, from, to } of conversions) {
+          await convertStudentGrades(db, student.id, subject.id, to.scale / from.scale);
+        }
         await updateStudent(db, saveStudentId, {
           name,
           class_id: classId,
@@ -1021,6 +1253,11 @@ function bind() {
       } catch (error) {
         msg(`Impossible de renommer la classe : ${error.message}`, 'err');
       }
+      return;
+    }
+
+    if (saveClassSubjectId) {
+      await saveClassSubjectForm(form);
       return;
     }
 
@@ -1054,7 +1291,9 @@ function bind() {
       return;
     }
     const subject = state.subjects.find((item) => item.id === grade.subject_id);
-    const max = subject ? subjectScale(subject) : state.defaultScale;
+    const student = state.students.find((item) => item.id === Number(grade.student_id));
+    const config = student ? classSubjectConfig(state, student.class_id, grade.subject_id) : null;
+    const max = config?.scale || normalizeScale(subject?.scale || state.defaultScale);
     const raw = form.querySelector('input[name="value"]').value.replace(',', '.');
     const value = Number.parseFloat(raw);
     if (Number.isNaN(value) || value < 0 || value > max) {
@@ -1079,8 +1318,9 @@ function bind() {
       msg(`Année ${event.target.value} ouverte.`, 'ok');
       return;
     }
-    const subjectId = event.target.getAttribute('data-subject-scale');
-    if (subjectId) await changeSubjectScale(subjectId, Number(event.target.value));
+    if (event.target.id === 'subjectClassSelect') {
+      renderClassSubjects();
+    }
   });
 
   $('exportExcelBtn').addEventListener('click', () => {

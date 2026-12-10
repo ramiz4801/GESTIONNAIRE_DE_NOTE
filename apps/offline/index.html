@@ -39,7 +39,7 @@
       <div class="hero-copy">
         <p class="eyebrow">École primaire · tableau de bord</p>
         <h1 id="heroTitle">Votre école, simplement.</h1>
-        <p class="hero-text">Organisez les élèves par classe, suivez les résultats de chaque niveau et gardez l’ensemble de l’école sous contrôle. Vos données restent privées sur cet appareil.</p>
+        <p class="hero-text">Organisez les élèves par classe, adaptez le barème et le coefficient de chaque matière selon le niveau, et gardez l’ensemble de l’école sous contrôle. Vos données restent privées sur cet appareil.</p>
         <div class="hero-actions">
           <button class="btn btn-primary" type="button" data-go-tab="grades">Ajouter une note</button>
           <button class="btn btn-soft" type="button" data-go-tab="students">Gérer les élèves</button>
@@ -198,21 +198,34 @@
           <form id="subjectForm" class="stack">
             <label for="subjectName">Nom de la matière</label>
             <input id="subjectName" name="subjectName" placeholder="Ex. Mathématiques" autocomplete="off" required>
-            <label for="subjectScale">Barème de notation</label>
+            <label for="subjectScale">Barème par défaut</label>
             <select id="subjectScale" name="subjectScale">
               <option value="20" selected>Sur 20</option>
               <option value="10">Sur 10</option>
             </select>
+            <p class="card-text field-hint">Chaque classe pourra ensuite adapter le nom, le barème, le coefficient et l’arrondi.</p>
             <button class="btn btn-primary" type="submit">Ajouter la matière</button>
           </form>
         </div>
         <div class="card">
           <div class="card-head">
-            <h3>Matières suivies</h3>
+            <h3>Catalogue des matières</h3>
             <span id="subjectsCount" class="count-badge">0</span>
           </div>
           <ul id="subjectsList" class="list"></ul>
         </div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h3>Configuration par classe</h3>
+          <span id="classSubjectsCount" class="count-badge">0</span>
+        </div>
+        <div class="config-toolbar">
+          <label for="subjectClassSelect">Classe à configurer</label>
+          <select id="subjectClassSelect" aria-label="Classe dont on configure les matières"></select>
+        </div>
+        <p id="classSubjectsHint" class="card-text">Barème, coefficient et arrondi utilisés pour les élèves de la classe.</p>
+        <ul id="classSubjectsList" class="list class-subjects-list"></ul>
       </div>
     </section>
 
@@ -294,7 +307,7 @@
           <div class="card-head">
             <h3>Années scolaires</h3>
           </div>
-          <p class="card-text">Chaque année possède ses propres élèves. Les classes et les matières sont communes à toute l’école.</p>
+          <p class="card-text">Chaque année possède ses propres élèves. Les classes sont communes à toute l’école ; les matières du catalogue aussi, avec des réglages propres à chaque classe.</p>
           <form id="yearForm" class="inline-add">
             <input id="newYear" name="newYear" placeholder="2027-2028" pattern="[0-9]{4}-[0-9]{4}" maxlength="9" required aria-label="Nouvelle année scolaire">
             <button class="btn btn-primary" type="submit">Créer</button>

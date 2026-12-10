@@ -1,3 +1,10 @@
+import {
+  classSubjectConfig,
+  classSubjectEntries,
+  scopeSubjects,
+  normalizeScale,
+} from './subjects.js';
+
 function isNativeCapacitor() {
   return typeof window !== 'undefined' && !!window.Capacitor &&
     typeof window.Capacitor.isNativePlatform === 'function' &&
@@ -106,18 +113,22 @@ function formulaToA1(f, col, row) {
     return f.n > 0 ? `SUM(${colLetter(col - f.n)}${row}:${colLetter(col - 1)}${row})` : '0';
   }
   if (f && f.kind === 'averageOfSubjects') {
-    // Moyenne générale sur 10 : une matière /20 compte coefficient 2, une matière /10 coefficient 1.
+    // Moyenne générale sur 10, avec le barème et le coefficient de chaque classe.
     if (!(f.n > 0)) return '0';
     const scales = f.scales && f.scales.length === f.n ? f.scales : Array(f.n).fill(20);
+    const coefs = f.coefs && f.coefs.length === f.n
+      ? f.coefs
+      : scales.map((scale) => (scale === 10 ? 1 : 2));
     const nums = [];
-    const coefs = [];
+    const weights = [];
     for (let i = 0; i < f.n; i += 1) {
       const ref = `${colLetter(col - f.n - 1 + i)}${row}`;
-      const coef = scales[i] === 10 ? 1 : 2;
-      nums.push(`IF(ISNUMBER(${ref}),${ref},0)`);
-      coefs.push(`IF(ISNUMBER(${ref}),${coef},0)`);
+      const scale = scales[i] === 10 ? 10 : 20;
+      const coef = Number(coefs[i]) > 0 ? Number(coefs[i]) : 0;
+      nums.push(`IF(ISNUMBER(${ref}),${ref}/${scale}*10*${coef},0)`);
+      weights.push(`IF(ISNUMBER(${ref}),${coef},0)`);
     }
-    return `IF(SUM(${coefs.join(',')})=0,"",MIN(10,SUM(${nums.join(',')})/SUM(${coefs.join(',')})))`;
+    return `IF(SUM(${weights.join(',')})=0,"",MIN(10,SUM(${nums.join(',')})/SUM(${weights.join(',')})))`;
   }
   return '';
 }
@@ -469,16 +480,25 @@ function computeRanks(state, stats) {
   return { ranks, ordered };
 }
 
-function subjectValues(state, stats, student) {
-  return state.subjects.map((sub) => {
-    const v = stats.studentStats[student.id]?.perSubject[sub.id];
-    return v == null ? null : Number(v);
+function subjectValues(stats, columns, student) {
+  return columns.map((column) => {
+    const value = stats.studentStats[student.id]?.perSubject[column.id];
+    return value == null ? null : Number(value);
   });
 }
 
-function subjectScaleOf(state, subject) {
-  const value = Number(subject?.scale || state.defaultScale);
-  return value === 10 ? 10 : 20;
+function rowSubjectMeta(state, student, columns) {
+  return columns.map((column) => {
+    const config = classSubjectConfig(state, student.class_id, column.id);
+    return {
+      scale: config?.scale || normalizeScale(column.scale),
+      coefficient: config && config.active && config.counts ? config.coefficient : 0,
+    };
+  });
+}
+
+function exportColumns(state) {
+  return scopeSubjects(state, state.classFilter);
 }
 
 function classLabel(state, student) {
@@ -507,24 +527,28 @@ function scopeTitle(state) {
 const TARGET_SCALE = 10;
 
 function buildNotesSheet(state, stats, ranks) {
-  const n = state.subjects.length;
+  const columns = exportColumns(state);
+  const n = columns.length;
   const totalCols = 9 + n;
   const noteIndex = totalCols + 1;
   const ordered = [...state.students].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
-  const scales = state.subjects.map((subject) => subjectScaleOf(state, subject));
 
   const headers = [
     cell('N°', 'hdr'), cell('Noms & Prénoms', 'hdr'), cell('Classe', 'hdr'),
     cell('Date de\nNaissance', 'hdr'), cell('Sexe', 'hdr'),
-    ...state.subjects.map((s, i) => cell(`${s.name} (/${scales[i]})`, 'hdr')),
+    ...columns.map((column) => cell(
+      column.config?.scale ? `${column.name} (/${column.config.scale})` : column.name,
+      'hdr',
+    )),
     cell('Total brut', 'hdrTotal'), cell(`Moyenne /${TARGET_SCALE}`, 'hdrAvg'), cell('Rang', 'hdrRank'), cell('Observation', 'hdrObs'),
   ];
 
   const notes = [
-    `3. Moyenne générale sur ${TARGET_SCALE} : matière /20 coefficient 2, matière /10 coefficient 1.`,
+    `3. Moyenne générale sur ${TARGET_SCALE} : moyenne de la matière ramenée sur 10, pondérée par le coefficient défini pour la classe.`,
     '4. Les élèves sont triés par nom dans cette feuille.',
     '5. Le classement par moyenne figure dans la feuille Résultats.',
     '6. Total brut = somme des moyennes de matières, sans conversion de barème.',
+    '7. Barèmes, coefficients et arrondis sont définis par classe (feuille Configuration).',
     'ATTENTION : Ne jamais modifier manuellement les colonnes Total, Moyenne ou Rang.',
   ];
 
@@ -533,7 +557,10 @@ function buildNotesSheet(state, stats, ranks) {
   const rows = [headerRow];
 
   ordered.forEach((s, i) => {
-    const vals = subjectValues(state, stats, s);
+    const vals = subjectValues(stats, columns, s);
+    const meta = rowSubjectMeta(state, s, columns);
+    const scales = meta.map((item) => item.scale);
+    const coefs = meta.map((item) => item.coefficient);
     const total = vals.reduce((sum, value) => sum + (value ?? 0), 0);
     const avg = stats.studentStats[s.id]?.average;
     const even = i % 2 === 0;
@@ -545,7 +572,7 @@ function buildNotesSheet(state, stats, ranks) {
       cell(sexLabel(s.sex), 'dataCtr'),
       ...vals.map((v) => (v == null ? cell('', 'dataCtr') : cell(v, 'dataCtr'))),
       cell(total, even ? 'total1' : 'total2', 'Number', { kind: 'total', n }),
-      cell(avg == null ? '' : avg, even ? 'avg1' : 'avg2', 'Number', avg == null ? null : { kind: 'averageOfSubjects', n, scales }),
+      cell(avg == null ? '' : avg, even ? 'avg1' : 'avg2', 'Number', avg == null ? null : { kind: 'averageOfSubjects', n, scales, coefs }),
       cell(ranks[s.id] ?? '', even ? 'rank1' : 'rank2'),
       cell(s.notes || '', 'data'),
     ];
@@ -555,7 +582,7 @@ function buildNotesSheet(state, stats, ranks) {
 
   return makeSheet('Notes', rows, {
     cols: Math.max(totalCols, noteIndex + 2),
-    widths: [6, 29, 14, 13, 8, ...state.subjects.map(() => 11), 10, 10, 8, 23, 3, 38, 12],
+    widths: [6, 29, 14, 13, 8, ...columns.map(() => 11), 10, 10, 8, 23, 3, 38, 12],
     heights: { 1: 30 },
     freeze: { x: 3, y: 2 },
     tabColor: 49,
@@ -563,15 +590,18 @@ function buildNotesSheet(state, stats, ranks) {
 }
 
 function buildResultsSheet(state, stats, ranks) {
-  const n = state.subjects.length;
+  const columns = exportColumns(state);
+  const n = columns.length;
   const totalCols = 9 + n;
   const ordered = [...state.students].sort(averageComparator(stats));
-  const scales = state.subjects.map((subject) => subjectScaleOf(state, subject));
 
   const headers = [
     cell('N°', 'hdr'), cell('Noms & Prénoms', 'hdr'), cell('Classe', 'hdr'),
     cell('Date de\nNaissance', 'hdr'), cell('Sexe', 'hdr'),
-    ...state.subjects.map((s, i) => cell(`${s.name} (/${scales[i]})`, 'hdr')),
+    ...columns.map((column) => cell(
+      column.config?.scale ? `${column.name} (/${column.config.scale})` : column.name,
+      'hdr',
+    )),
     cell('Total brut', 'hdrTotal'), cell(`Moyenne /${TARGET_SCALE}`, 'hdrAvg'), cell('Rang', 'hdrRank'), cell('Observation', 'hdrObs'),
   ];
 
@@ -585,7 +615,10 @@ function buildResultsSheet(state, stats, ranks) {
   rows.push(headers);
 
   ordered.forEach((s, i) => {
-    const vals = subjectValues(state, stats, s);
+    const vals = subjectValues(stats, columns, s);
+    const meta = rowSubjectMeta(state, s, columns);
+    const scales = meta.map((item) => item.scale);
+    const coefs = meta.map((item) => item.coefficient);
     const total = vals.reduce((sum, value) => sum + (value ?? 0), 0);
     const avg = stats.studentStats[s.id]?.average;
     const even = i % 2 === 0;
@@ -599,7 +632,7 @@ function buildResultsSheet(state, stats, ranks) {
       cell(sexLabel(s.sex), ctrStyle),
       ...vals.map((v) => (v == null ? cell('', ctrStyle) : cell(v, ctrStyle))),
       cell(total, even ? 'total2' : 'total1', 'Number', { kind: 'total', n }),
-      cell(avg == null ? '' : avg, even ? 'avg2' : 'avg1', 'Number', avg == null ? null : { kind: 'averageOfSubjects', n, scales }),
+      cell(avg == null ? '' : avg, even ? 'avg2' : 'avg1', 'Number', avg == null ? null : { kind: 'averageOfSubjects', n, scales, coefs }),
       cell(ranks[s.id] ?? '', even ? 'rank1' : 'rank2'),
       cell(s.notes || '', textStyle),
     ]);
@@ -607,7 +640,7 @@ function buildResultsSheet(state, stats, ranks) {
 
   return makeSheet('Résultats', rows, {
     cols: totalCols,
-    widths: [6, 29, 14, 14, 8, ...state.subjects.map(() => 11), 10, 10, 8, 23],
+    widths: [6, 29, 14, 14, 8, ...columns.map(() => 11), 10, 10, 8, 23],
     heights: { 1: 38, 2: 20, 4: 18, 7: 30 },
     freeze: { x: 5, y: 6 },
     tabColor: 50,
@@ -615,49 +648,76 @@ function buildResultsSheet(state, stats, ranks) {
 }
 
 function buildConfigSheet(state) {
+  const columns = exportColumns(state);
   const rows = [];
   const heights = { 1: 34.5 };
 
-  rows.push([cell('CONFIGURATION DU SYSTEME', 'cfgTitle', 'String', null, 2)]);
+  rows.push([cell('CONFIGURATION DU SYSTEME', 'cfgTitle', 'String', null, 5)]);
   rows.push([
     cell('Année scolaire :', 'cfgLabel'),
     cell(state.activeYear || '—', 'cfgValue'),
-    cell(state.scopeLabel || 'Toute l’école', 'cfgNote'),
+    cell(state.scopeLabel || 'Toute l’école', 'cfgNote', 'String', null, 3),
   ]);
   rows.push([
     cell('Moyenne générale :', 'cfgLabel'),
     cell(TARGET_SCALE, 'cfgCount'),
-    cell('Toujours exprimée sur 10 (plafonnée à 10)', 'cfgNote', 'String', null, 1),
+    cell('Toujours exprimée sur 10 (plafonnée à 10)', 'cfgNote', 'String', null, 3),
   ]);
   rows.push([]);
   rows.push([
     cell('Nombre de matières :', 'cfgLabel'),
-    cell(state.subjects.length, 'cfgCount'),
-    cell('Liste des matières suivies dans ce classeur', 'cfgNote', 'String', null, 1),
+    cell(columns.length, 'cfgCount'),
+    cell('Matières suivies dans le périmètre exporté', 'cfgNote', 'String', null, 3),
   ]);
   rows.push([
     cell('Nombre d’élèves :', 'cfgLabel'),
     cell(state.students.length, 'cfgCount'),
-    cell(`${state.scopeLabel || 'Toute l’école'} — ${state.activeYear || ''}`, 'cfgNote', 'String', null, 1),
+    cell(`${state.scopeLabel || 'Toute l’école'} — ${state.activeYear || ''}`, 'cfgNote', 'String', null, 3),
   ]);
   rows.push([]);
-  rows.push([cell('Liste des matières', 'cfgSection', 'String', null, 2)]);
+  rows.push([cell('Réglages des matières par classe', 'cfgSection', 'String', null, 5)]);
+  rows.push([
+    cell('Classe', 'cfgSection'),
+    cell('Matière', 'cfgSection'),
+    cell('Nom affiché', 'cfgSection'),
+    cell('Barème', 'cfgSection'),
+    cell('Coef.', 'cfgSection'),
+    cell('Calcul', 'cfgSection'),
+  ]);
 
-  state.subjects.forEach((s, i) => {
-    const scale = subjectScaleOf(state, s);
-    rows.push([
-      cell(`Matière ${i + 1}`, 'cfgSubject'),
-      cell(s.name, 'cfgValue'),
-      cell(`Barème /${scale} — coefficient ${scale / 10}`, 'cfgNote'),
-    ]);
-  });
+  const classes = (state.classes || []).filter((klass) => (
+    state.classFilter !== 'all'
+      ? String(klass.id) === String(state.classFilter)
+      : (state.students || []).some((student) => Number(student.class_id) === klass.id)
+  ));
+
+  for (const klass of classes) {
+    for (const entry of classSubjectEntries(state, klass.id)) {
+      const config = entry.config;
+      const calculation = [
+        config.active ? 'Suivie' : 'Non suivie',
+        config.counts ? 'compte' : 'hors moyenne',
+        config.rounding ? `arrondi ${String(config.rounding).replace('.', ',')}` : 'sans arrondi',
+      ].join(' · ');
+      rows.push([
+        cell(klass.name, 'cfgValue'),
+        cell(entry.name, 'cfgValue'),
+        cell(config.name, 'cfgValue'),
+        cell(`/${config.scale}`, 'cfgSubject'),
+        cell(config.coefficient, 'cfgSubject'),
+        cell(calculation, 'cfgNote'),
+      ]);
+    }
+  }
 
   rows.push([]);
-  rows.push([cell('ATTENTION : après avoir modifié une matière, réexportez le classeur pour mettre à jour les feuilles Notes et Résultats.', 'cfgWarn', 'String', null, 2)]);
+  rows.push([cell('Moyenne d’une matière = moyenne de ses notes, arrondie selon le réglage de la classe. Moyenne générale = somme des moyennes ramenées sur 10 et pondérées par leur coefficient, divisée par la somme des coefficients. Les matières non suivies ou hors moyenne sont ignorées.', 'cfgWarn', 'String', null, 5)]);
+  rows.push([]);
+  rows.push([cell('ATTENTION : après avoir modifié une matière, réexportez le classeur pour mettre à jour les feuilles Notes et Résultats.', 'cfgWarn', 'String', null, 5)]);
 
   return makeSheet('Configuration', rows, {
-    cols: 3,
-    widths: [36, 22, 37],
+    cols: 6,
+    widths: [18, 26, 26, 10, 9, 30],
     heights,
     tabColor: 53,
   });

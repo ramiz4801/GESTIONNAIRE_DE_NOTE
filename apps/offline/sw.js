@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gdn-offline-v16';
+const CACHE_NAME = 'gdn-offline-v17';
 const ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const ASSETS = [
   './js/app.js',
   './js/db.js',
   './js/exporters.js',
+  './js/subjects.js',
   './img/profile.jpg',
   './icons/icon.svg',
   './icons/icon-192.png',
