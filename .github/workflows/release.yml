@@ -35,16 +35,16 @@ jobs:
             - **Téléchargement direct** : [Gestionnaire-de-Notes.apk](https://github.com/${{ github.repository }}/releases/latest/download/Gestionnaire-de-Notes.apk)
             - **Empreinte SHA-256** : fichier `Gestionnaire-de-Notes.apk.sha256`
             - **Configuration requise** : Android 7.0 ou supérieur
-            - **Taille** : environ 3,5 Mo
+            - **Taille** : environ 3,6 Mo
 
             ### Nouveautés
 
-            - Organisation des élèves par classe, avec CP1 à CM2 par défaut et classes personnalisables.
-            - Sélecteur d’année scolaire et données séparées par année.
-            - Fiche élève enrichie : sexe, date de naissance et observations facultatifs.
-            - Statistiques et classements par classe ou pour toute l’école.
-            - Export Excel avec la classe, l’année et les informations de l’élève.
-            - Les élèves existants sont conservés et placés dans la classe « Non affecté » lors de la mise à jour.
+            - **Matières configurables par classe** : nom affiché, barème sur 10 ou sur 20, coefficient et arrondi.
+            - La saisie utilise automatiquement le barème de la classe de l’élève.
+            - Moyennes générales pondérées sur 10, classements et export Excel alignés sur ces réglages.
+            - Conversion confirmée des notes lors d’un changement de classe, de barème ou d’une réinitialisation.
+            - Migration automatique des données existantes (IndexedDB v3), sans perte.
+            - Organisation des élèves par classe et par année scolaire, fiche élève enrichie et export Excel.
 
             ### Installation
 

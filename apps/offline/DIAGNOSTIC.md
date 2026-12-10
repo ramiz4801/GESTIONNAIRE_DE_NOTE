@@ -61,7 +61,7 @@ Date : 2026-11-30
 
 ## Build Android (APK portable)
 - Projet Capacitor 8.6.3 généré dans `/home/coulibaly/.cache/gdn-android/build/cap` (hors dépôt), avec JDK 21 et Android SDK Platform 36 / Build-Tools 36.0.0.
-- `minSdkVersion = 24` (Android 7.0), `targetSdkVersion = 36`, package `com.gdn.notes.offline`, libellé `Gestionnaire de Notes`, `versionCode = 7`, `versionName = 1.3.0`.
+- `minSdkVersion = 24` (Android 7.0), `targetSdkVersion = 36`, package `com.gdn.notes.offline`, libellé `Gestionnaire de Notes`, `versionCode = 8`, `versionName = 1.4.0`.
 - Icônes adaptive et splash régénérées depuis le nouveau logo ; toutes les ressources de la PWA sont embarquées dans `assets/public`.
 - Node n'étant pas disponible dans cet environnement, la synchronisation `www` → `android/app/src/main/assets/public` a été faite manuellement avant le build Gradle.
 - Plugin natif `GdnFilesPlugin` enregistré dans `MainActivity` : écrit les exports en base64 dans `Téléchargements` (MediaStore sur Android 10+, répertoire externe avant).
@@ -101,3 +101,16 @@ Date : 2026-11-30
 - SHA-256 AAB : `0982ffe47e82a23884d00dee4b5ae6033babb16080dc2fe0f23815f4ab158c95`.
 - SHA-256 APK release : `2f8dea9a5158107cc28acb6edccec427ddae680c5d142fb87d79a6dbe240ff14`.
 - SHA-256 APK universel : `7613b1364baf56c985d4ce05e2a9382eef79834d014d257a85264549626f7075`.
+
+## Version 1.4.0 (10 décembre 2026)
+
+- **Matières configurables par classe** : catalogue commun à l’école, avec pour chaque classe un nom affiché, un barème `/10` ou `/20`, un coefficient, un arrondi et la prise en compte dans la moyenne.
+- La saisie utilise automatiquement le barème de la classe de l’élève ; les moyennes, classements et exports Excel sont alignés sur ces réglages.
+- IndexedDB passé en **version 3** avec le magasin `class_subjects` ; migration automatique depuis la version 2 sans perte de données.
+- Conversion confirmée des notes lors d’un changement de classe, d’un changement de barème ou d’une réinitialisation.
+- Build Android 1.4.0 : `assembleRelease` et `bundleRelease` réussis avec `versionCode` 8, APK universel généré par `bundletool`, signature `gdn-upload` vérifiée (`apksigner`) et `aapt dump badging` conforme (`1.4.0`, code 8).
+- Les ressources web embarquées dans l’APK sont identiques à `apps/offline` (fichier `js/subjects.js` inclus) ; le test fonctionnel sur ces ressources (saisie CP1 `/10`, CM2 `/20`, export Excel) est réussi.
+- SHA-256 AAB : `a021d6fbb734046d84d366eff2731ea8b9ba90c15d51a5e7e7714aba075a6eac`.
+- SHA-256 APK release : `a0c062d27f07eaeaee6d81dca2c94a5c5fa706646cdf135a015904fbb102c7d0`.
+- SHA-256 APK universel : `acffd984d4b67e56ad49e8f62382f9c69a711f2fceafafb689c163f718525934`.
+- Non testé sur appareil/émulateur dans cet environnement : validation statique et test des ressources embarquées uniquement.

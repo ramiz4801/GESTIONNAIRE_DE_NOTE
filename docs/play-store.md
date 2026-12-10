@@ -2,6 +2,8 @@
 
 ## Artefacts prêts
 
+Version **1.4.0** (`versionCode` 8).
+
 | Fichier | Usage |
 | --- | --- |
 | `apps/android/release/gestionnaire-notes-play-store.aab` | **Fichier à uploader** dans Play Console (AAB obligatoire). |

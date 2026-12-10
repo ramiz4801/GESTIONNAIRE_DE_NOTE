@@ -1,5 +1,7 @@
 # Artefacts Android signés
 
+**Version 1.4.0** (`versionCode` 8) — matières configurables par classe : barème, coefficient, arrondi et nom affiché propres à chaque classe.
+
 | Fichier | Description |
 | --- | --- |
 | `gestionnaire-notes-play-store.aab` | **À uploader dans Play Console**. Signé avec la clé d’upload `gdn-upload`. |
