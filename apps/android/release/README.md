@@ -1,6 +1,6 @@
 # Artefacts Android signés
 
-**Version 1.4.0** (`versionCode` 8) — matières configurables par classe : barème, coefficient, arrondi et nom affiché propres à chaque classe.
+**Version 1.5.0** (`versionCode` 9) — une matière par classe : nom, barème, coefficient et arrondi propres à chaque matière, même intitulé possible dans plusieurs classes.
 
 | Fichier | Description |
 | --- | --- |

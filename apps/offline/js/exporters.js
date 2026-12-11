@@ -1,7 +1,7 @@
 import {
-  classSubjectConfig,
-  classSubjectEntries,
   scopeSubjects,
+  subjectsForClass,
+  subjectForColumn,
   normalizeScale,
 } from './subjects.js';
 
@@ -480,19 +480,20 @@ function computeRanks(state, stats) {
   return { ranks, ordered };
 }
 
-function subjectValues(stats, columns, student) {
+function subjectValues(state, stats, columns, student) {
   return columns.map((column) => {
-    const value = stats.studentStats[student.id]?.perSubject[column.id];
+    const subject = subjectForColumn(state, student, column);
+    const value = subject ? stats.studentStats[student.id]?.perSubject[subject.id] : null;
     return value == null ? null : Number(value);
   });
 }
 
 function rowSubjectMeta(state, student, columns) {
   return columns.map((column) => {
-    const config = classSubjectConfig(state, student.class_id, column.id);
+    const subject = subjectForColumn(state, student, column);
     return {
-      scale: config?.scale || normalizeScale(column.scale),
-      coefficient: config && config.active && config.counts ? config.coefficient : 0,
+      scale: normalizeScale(subject?.scale ?? column.scale),
+      coefficient: subject && subject.counts !== false ? subject.coefficient : 0,
     };
   });
 }
@@ -537,14 +538,14 @@ function buildNotesSheet(state, stats, ranks) {
     cell('N°', 'hdr'), cell('Noms & Prénoms', 'hdr'), cell('Classe', 'hdr'),
     cell('Date de\nNaissance', 'hdr'), cell('Sexe', 'hdr'),
     ...columns.map((column) => cell(
-      column.config?.scale ? `${column.name} (/${column.config.scale})` : column.name,
+      column.scale ? `${column.name} (/${column.scale})` : column.name,
       'hdr',
     )),
     cell('Total brut', 'hdrTotal'), cell(`Moyenne /${TARGET_SCALE}`, 'hdrAvg'), cell('Rang', 'hdrRank'), cell('Observation', 'hdrObs'),
   ];
 
   const notes = [
-    `3. Moyenne générale sur ${TARGET_SCALE} : moyenne de la matière ramenée sur 10, pondérée par le coefficient défini pour la classe.`,
+    `3. Moyenne générale sur ${TARGET_SCALE} : moyenne de la matière ramenée sur 10, pondérée par le coefficient défini pour la matière dans la classe.`,
     '4. Les élèves sont triés par nom dans cette feuille.',
     '5. Le classement par moyenne figure dans la feuille Résultats.',
     '6. Total brut = somme des moyennes de matières, sans conversion de barème.',
@@ -557,7 +558,7 @@ function buildNotesSheet(state, stats, ranks) {
   const rows = [headerRow];
 
   ordered.forEach((s, i) => {
-    const vals = subjectValues(stats, columns, s);
+    const vals = subjectValues(state, stats, columns, s);
     const meta = rowSubjectMeta(state, s, columns);
     const scales = meta.map((item) => item.scale);
     const coefs = meta.map((item) => item.coefficient);
@@ -599,7 +600,7 @@ function buildResultsSheet(state, stats, ranks) {
     cell('N°', 'hdr'), cell('Noms & Prénoms', 'hdr'), cell('Classe', 'hdr'),
     cell('Date de\nNaissance', 'hdr'), cell('Sexe', 'hdr'),
     ...columns.map((column) => cell(
-      column.config?.scale ? `${column.name} (/${column.config.scale})` : column.name,
+      column.scale ? `${column.name} (/${column.scale})` : column.name,
       'hdr',
     )),
     cell('Total brut', 'hdrTotal'), cell(`Moyenne /${TARGET_SCALE}`, 'hdrAvg'), cell('Rang', 'hdrRank'), cell('Observation', 'hdrObs'),
@@ -615,7 +616,7 @@ function buildResultsSheet(state, stats, ranks) {
   rows.push(headers);
 
   ordered.forEach((s, i) => {
-    const vals = subjectValues(stats, columns, s);
+    const vals = subjectValues(state, stats, columns, s);
     const meta = rowSubjectMeta(state, s, columns);
     const scales = meta.map((item) => item.scale);
     const coefs = meta.map((item) => item.coefficient);
@@ -648,76 +649,75 @@ function buildResultsSheet(state, stats, ranks) {
 }
 
 function buildConfigSheet(state) {
-  const columns = exportColumns(state);
   const rows = [];
   const heights = { 1: 34.5 };
-
-  rows.push([cell('CONFIGURATION DU SYSTEME', 'cfgTitle', 'String', null, 5)]);
-  rows.push([
-    cell('Année scolaire :', 'cfgLabel'),
-    cell(state.activeYear || '—', 'cfgValue'),
-    cell(state.scopeLabel || 'Toute l’école', 'cfgNote', 'String', null, 3),
-  ]);
-  rows.push([
-    cell('Moyenne générale :', 'cfgLabel'),
-    cell(TARGET_SCALE, 'cfgCount'),
-    cell('Toujours exprimée sur 10 (plafonnée à 10)', 'cfgNote', 'String', null, 3),
-  ]);
-  rows.push([]);
-  rows.push([
-    cell('Nombre de matières :', 'cfgLabel'),
-    cell(columns.length, 'cfgCount'),
-    cell('Matières suivies dans le périmètre exporté', 'cfgNote', 'String', null, 3),
-  ]);
-  rows.push([
-    cell('Nombre d’élèves :', 'cfgLabel'),
-    cell(state.students.length, 'cfgCount'),
-    cell(`${state.scopeLabel || 'Toute l’école'} — ${state.activeYear || ''}`, 'cfgNote', 'String', null, 3),
-  ]);
-  rows.push([]);
-  rows.push([cell('Réglages des matières par classe', 'cfgSection', 'String', null, 5)]);
-  rows.push([
-    cell('Classe', 'cfgSection'),
-    cell('Matière', 'cfgSection'),
-    cell('Nom affiché', 'cfgSection'),
-    cell('Barème', 'cfgSection'),
-    cell('Coef.', 'cfgSection'),
-    cell('Calcul', 'cfgSection'),
-  ]);
 
   const classes = (state.classes || []).filter((klass) => (
     state.classFilter !== 'all'
       ? String(klass.id) === String(state.classFilter)
       : (state.students || []).some((student) => Number(student.class_id) === klass.id)
   ));
+  const subjectCount = classes.reduce(
+    (total, klass) => total + subjectsForClass(state, klass.id).length,
+    0,
+  );
+
+  rows.push([cell('CONFIGURATION DU SYSTEME', 'cfgTitle', 'String', null, 4)]);
+  rows.push([
+    cell('Année scolaire :', 'cfgLabel'),
+    cell(state.activeYear || '—', 'cfgValue'),
+    cell(state.scopeLabel || 'Toute l’école', 'cfgNote', 'String', null, 2),
+  ]);
+  rows.push([
+    cell('Moyenne générale :', 'cfgLabel'),
+    cell(TARGET_SCALE, 'cfgCount'),
+    cell('Toujours exprimée sur 10 (plafonnée à 10)', 'cfgNote', 'String', null, 2),
+  ]);
+  rows.push([]);
+  rows.push([
+    cell('Matières dans le périmètre :', 'cfgLabel'),
+    cell(subjectCount, 'cfgCount'),
+    cell('Chaque matière est rattachée à une classe', 'cfgNote', 'String', null, 2),
+  ]);
+  rows.push([
+    cell('Nombre d’élèves :', 'cfgLabel'),
+    cell(state.students.length, 'cfgCount'),
+    cell(`${state.scopeLabel || 'Toute l’école'} — ${state.activeYear || ''}`, 'cfgNote', 'String', null, 2),
+  ]);
+  rows.push([]);
+  rows.push([cell('Matières par classe', 'cfgSection', 'String', null, 4)]);
+  rows.push([
+    cell('Classe', 'cfgSection'),
+    cell('Matière', 'cfgSection'),
+    cell('Barème', 'cfgSection'),
+    cell('Coef.', 'cfgSection'),
+    cell('Calcul', 'cfgSection'),
+  ]);
 
   for (const klass of classes) {
-    for (const entry of classSubjectEntries(state, klass.id)) {
-      const config = entry.config;
+    for (const subject of subjectsForClass(state, klass.id)) {
       const calculation = [
-        config.active ? 'Suivie' : 'Non suivie',
-        config.counts ? 'compte' : 'hors moyenne',
-        config.rounding ? `arrondi ${String(config.rounding).replace('.', ',')}` : 'sans arrondi',
+        subject.counts ? 'compte' : 'hors moyenne',
+        subject.rounding ? `arrondi ${String(subject.rounding).replace('.', ',')}` : 'sans arrondi',
       ].join(' · ');
       rows.push([
         cell(klass.name, 'cfgValue'),
-        cell(entry.name, 'cfgValue'),
-        cell(config.name, 'cfgValue'),
-        cell(`/${config.scale}`, 'cfgSubject'),
-        cell(config.coefficient, 'cfgSubject'),
+        cell(subject.name, 'cfgValue'),
+        cell(`/${normalizeScale(subject.scale)}`, 'cfgSubject'),
+        cell(subject.coefficient, 'cfgSubject'),
         cell(calculation, 'cfgNote'),
       ]);
     }
   }
 
   rows.push([]);
-  rows.push([cell('Moyenne d’une matière = moyenne de ses notes, arrondie selon le réglage de la classe. Moyenne générale = somme des moyennes ramenées sur 10 et pondérées par leur coefficient, divisée par la somme des coefficients. Les matières non suivies ou hors moyenne sont ignorées.', 'cfgWarn', 'String', null, 5)]);
+  rows.push([cell('Moyenne d’une matière = moyenne de ses notes, arrondie selon le réglage de la matière. Moyenne générale = somme des moyennes ramenées sur 10 et pondérées par leur coefficient, divisée par la somme des coefficients. Les matières hors moyenne sont ignorées. Chaque matière appartient à une seule classe ; un même intitulé peut exister dans plusieurs classes avec des barèmes différents.', 'cfgWarn', 'String', null, 4)]);
   rows.push([]);
-  rows.push([cell('ATTENTION : après avoir modifié une matière, réexportez le classeur pour mettre à jour les feuilles Notes et Résultats.', 'cfgWarn', 'String', null, 5)]);
+  rows.push([cell('ATTENTION : après avoir modifié une matière, réexportez le classeur pour mettre à jour les feuilles Notes et Résultats.', 'cfgWarn', 'String', null, 4)]);
 
   return makeSheet('Configuration', rows, {
-    cols: 6,
-    widths: [18, 26, 26, 10, 9, 30],
+    cols: 5,
+    widths: [18, 28, 10, 9, 34],
     heights,
     tabColor: 53,
   });

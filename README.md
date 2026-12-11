@@ -34,5 +34,5 @@ Application: http://localhost:5000
 ## Notes
 - La base n'est plus réinitialisée au démarrage.
 - Les migrations Flask-Migrate sont versionnées dans `apps/online/migrations/`.
-- En ligne, chaque matière a son barème /10 ou /20 ; en hors ligne, le barème, le coefficient et l’arrondi se règlent pour chaque classe. La moyenne générale est toujours ramenée sur 10.
+- En ligne, chaque matière a son barème /10 ou /20 ; en hors ligne, chaque matière est rattachée à une classe avec son propre barème, coefficient et arrondi. La moyenne générale est toujours ramenée sur 10.
 - API JSON disponible: `/api/export`, `/api/import`, `/api/students`, `/api/subjects`, `/api/grades`, `/api/stats`.

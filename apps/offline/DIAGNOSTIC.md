@@ -114,3 +114,19 @@ Date : 2026-11-30
 - SHA-256 APK release : `a0c062d27f07eaeaee6d81dca2c94a5c5fa706646cdf135a015904fbb102c7d0`.
 - SHA-256 APK universel : `acffd984d4b67e56ad49e8f62382f9c69a711f2fceafafb689c163f718525934`.
 - Non testé sur appareil/émulateur dans cet environnement : validation statique et test des ressources embarquées uniquement.
+
+## Version 1.5.0 (en préparation, non publiée)
+
+- **Refonte du modèle** : chaque matière est rattachée à une classe (`subjects.class_id`) et porte son propre nom, barème, coefficient, arrondi et prise en compte dans la moyenne.
+- Le catalogue commun et le magasin `class_subjects` ne sont plus utilisés. Le magasin reste présent, vide, uniquement pour permettre la migration depuis la version 1.4.0.
+- IndexedDB passé en **version 4**. Migration automatique depuis la version 3 : duplication des matières dans chaque classe où elles étaient suivies, conservation des noms, barèmes, coefficients et arrondis par classe, puis remappage des notes vers la matière de la classe de l'élève.
+- Interface **Matières** : création avec choix de la classe, liste filtrée par classe, modification du nom, de la classe (tant que la matière n'a pas de notes), du barème, du coefficient et de l'arrondi.
+- **Changement de classe d'un élève** : les notes sont rattachées aux matières de même intitulé dans la classe d'arrivée, converties si le barème diffère, et une matière manquante est créée pour ne perdre aucune note.
+- Export Excel : pour toute l'école, les intitulés identiques sont regroupés en une colonne ; le barème et le coefficient sont appliqués par ligne selon la classe de l'élève. La feuille `Configuration` liste les matières de chaque classe.
+- Tests réussis : scénario fonctionnel complet (CP1 `/10`, CM2 `/20`, doublon refusé, arrondi, changement de classe, export), export filtré sur une seule classe et migration depuis une base v3 avec conservation des quatre notes.
+- Build Android 1.5.0 : `assembleRelease` et `bundleRelease` réussis avec `versionCode` 9 et `versionName` 1.5.0 ; APK universel généré par `bundletool` ; signature `gdn-upload` vérifiée (`apksigner`) et `aapt dump badging` conforme.
+- Les ressources web embarquées dans l'APK sont identiques à `apps/offline` et le scénario fonctionnel complet est réussi sur ces ressources.
+- SHA-256 AAB : `1b1f5f9761f39f934238ec219991281ec47369ee7b71136b914608acaf9b7c72`.
+- SHA-256 APK release : `6339e433aff5399966a910f7b9a0904565b3a37c58fbc9c53272a195d0e865a6`.
+- SHA-256 APK universel : `9c9e8751eee09722f6c3f0c3fdca0beee07c418c5e409bdfce941ddcd9d10ef4`.
+- Non testé sur appareil/émulateur dans cet environnement : validation statique et test des ressources embarquées uniquement.

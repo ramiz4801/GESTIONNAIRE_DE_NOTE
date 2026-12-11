@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gdn-offline-v17';
+const CACHE_NAME = 'gdn-offline-v18';
 const ASSETS = [
   './',
   './index.html',

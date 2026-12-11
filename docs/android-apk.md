@@ -4,22 +4,23 @@
 
 - **Page de téléchargement** : <https://ramiz4801.github.io/GESTIONNAIRE_DE_NOTE/>
 - **Lien direct stable** : <https://github.com/ramiz4801/GESTIONNAIRE_DE_NOTE/releases/latest/download/Gestionnaire-de-Notes.apk>
-- **Dernière version** : 1.4.0 (`versionCode` 8), Android 7.0 (API 24) ou supérieur, environ 3,6 Mo.
+- **Dernière version** : 1.5.0 (`versionCode` 9), Android 7.0 (API 24) ou supérieur, environ 3,6 Mo.
 - **Fichier source dans le dépôt** : `apps/android/release/gestionnaire-notes-universal.apk`.
 
-Empreinte SHA-256 de la version 1.4.0 :
+Empreinte SHA-256 de la version 1.5.0 :
 
 ```text
-acffd984d4b67e56ad49e8f62382f9c69a711f2fceafafb689c163f718525934
+9c9e8751eee09722f6c3f0c3fdca0beee07c418c5e409bdfce941ddcd9d10ef4
 ```
 
-## Nouveautés de la version 1.4.0
+## Nouveautés de la version 1.5.0
 
-- **Matières configurables par classe** : nom affiché, barème sur 10 ou sur 20, coefficient, arrondi et prise en compte dans la moyenne.
-- La saisie utilise automatiquement le barème de la classe de l’élève.
-- Moyennes, classements et export Excel alignés sur ces réglages, avec une feuille `Configuration` par classe.
-- Migration automatique de la base locale IndexedDB `v2` vers `v3`, sans perte de données.
-- Conversion confirmée des notes lors d’un changement de classe, de barème ou d’une réinitialisation.
+- **Une matière par classe** : chaque matière est rattachée à une classe et porte son propre nom, son barème sur 10 ou sur 20, son coefficient, son arrondi et sa prise en compte dans la moyenne.
+- Le même intitulé peut exister dans plusieurs classes avec des barèmes différents (par exemple « Opérations » sur 10 en CP1 et sur 20 en CM2).
+- Changement de classe d’un élève sans perte de notes : les notes rejoignent les matières de même intitulé dans la classe d’arrivée, sont converties si le barème diffère et une matière manquante est créée au besoin.
+- Changement de barème d’une matière proposant la conversion de ses notes ; changement de classe refusé lorsque la matière possède déjà des notes.
+- Export Excel : intitulés regroupés pour toute l’école, barème et coefficient appliqués selon la classe de chaque élève, feuille `Configuration` listant les matières par classe.
+- Migration automatique de la base locale IndexedDB `v3` vers `v4`, sans perte de données.
 
 ## Principe
 
@@ -28,7 +29,7 @@ L’APK est un conteneur **Capacitor** qui embarque intégralement la PWA offlin
 - aucune connexion réseau n’est nécessaire après l’installation ;
 - les données sont stockées dans IndexedDB, dans le stockage privé de l’application ;
 - le bouton d’export Excel (`.xlsx`) écrit directement dans le dossier `Téléchargements` d’Android via un petit plugin natif `GdnFiles` (permission demandée uniquement sur Android 7–9) ;
-- le Service Worker est désactivé dans l’APK (les fichiers sont déjà embarqués, cela évite de servir d’anciennes versions en cache) et reste actif dans la version PWA web (`gdn-offline-v17`) ;
+- le Service Worker est désactivé dans l’APK (les fichiers sont déjà embarqués, cela évite de servir d’anciennes versions en cache) et reste actif dans la version PWA web (`gdn-offline-v18`) ;
 - si l’utilisateur refuse la permission de stockage sur Android 7–9, l’export affiche une erreur explicite au lieu de prétendre que le fichier a été généré.
 
 ## Installation sur Android
@@ -59,8 +60,8 @@ L’APK distribué est l’**APK universel signé avec la clé release** (`gdn-u
 5. Créer et pousser un tag :
 
    ```bash
-   git tag -a v1.4.0 -m "Gestionnaire de Notes 1.4.0"
-   git push origin v1.4.0
+   git tag -a v1.5.0 -m "Gestionnaire de Notes 1.5.0"
+   git push origin v1.5.0
    ```
 
 6. Le workflow `.github/workflows/release.yml` crée automatiquement la Release GitHub, renomme l’APK en `Gestionnaire-de-Notes.apk` et joint son empreinte SHA-256.

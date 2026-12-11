@@ -1,10 +1,9 @@
-/* Réglages des matières, par classe.
+/* Matières rattachées à une classe.
  *
- * Le catalogue des matières reste commun à l'école. Pour chaque classe, une
- * configuration peut surcharger le nom affiché, le barème, le coefficient,
- * l'arrondi et la prise en compte dans la moyenne. En l'absence de
- * configuration enregistrée, les valeurs par défaut reprennent celles de la
- * matière (barème /10 ou /20, coefficient = barème / 10).
+ * Chaque matière appartient à une seule classe. Elle porte elle-même son nom,
+ * son barème, son coefficient, son arrondi et son rôle dans la moyenne.
+ * Pour utiliser le même intitulé dans plusieurs classes, on crée une matière
+ * distincte dans chaque classe : chacune peut ainsi avoir son propre barème.
  */
 
 export const ROUNDING_OPTIONS = [0, 0.25, 0.5, 1];
@@ -24,71 +23,99 @@ export function normalizeRounding(value) {
   return ROUNDING_OPTIONS.includes(number) ? number : 0;
 }
 
-export function defaultClassSubject(subject) {
-  const scale = normalizeScale(subject?.scale);
+/** Clé de rapprochement : « Français » et « francais » désignent la même matière. */
+export function normalizeSubjectKey(name) {
+  return String(name || '')
+    .trim()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
+
+export function normalizeSubject(subject = {}) {
+  const scale = normalizeScale(subject.scale);
   return {
-    name: subject?.name || '',
+    class_id: Number(subject.class_id),
+    name: String(subject.name || '').trim(),
     scale,
-    coefficient: scale / 10,
-    active: true,
-    counts: true,
-    rounding: 0,
+    coefficient: normalizeCoefficient(subject.coefficient, scale),
+    counts: subject.counts !== false,
+    rounding: normalizeRounding(subject.rounding),
   };
 }
 
-export function classSubjectConfig(data, classId, subjectId) {
-  const subject = (data.subjects || []).find((item) => Number(item.id) === Number(subjectId));
-  if (!subject) return null;
-  const base = defaultClassSubject(subject);
-  const saved = (data.classSubjects || []).find((row) => (
-    Number(row.class_id) === Number(classId) && Number(row.subject_id) === Number(subjectId)
-  ));
-  if (!saved) return base;
-  const scale = normalizeScale(saved.scale ?? base.scale);
-  return {
-    name: String(saved.name || '').trim() || base.name,
-    scale,
-    coefficient: normalizeCoefficient(saved.coefficient, scale),
-    active: saved.active !== false,
-    counts: saved.active !== false && saved.counts !== false,
-    rounding: normalizeRounding(saved.rounding),
-  };
-}
-
-/** Toutes les matières du catalogue avec leur configuration pour une classe. */
-export function classSubjectEntries(data, classId) {
-  return (data.subjects || []).map((subject) => {
-    const config = classSubjectConfig(data, classId, subject.id) || defaultClassSubject(subject);
-    return { ...subject, name: config.name, displayName: config.name, config };
-  });
-}
-
-/** Matières réellement suivies dans une classe. */
+/** Matières d'une classe, triées par nom. */
 export function subjectsForClass(data, classId) {
-  return classSubjectEntries(data, classId).filter((entry) => entry.config.active);
+  return (data.subjects || [])
+    .filter((subject) => Number(subject.class_id) === Number(classId))
+    .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+}
+
+/** Retrouve la matière d'une classe portant le même intitulé. */
+export function subjectForClassByName(data, classId, name) {
+  const key = normalizeSubjectKey(name);
+  if (!key) return null;
+  return subjectsForClass(data, classId)
+    .find((subject) => normalizeSubjectKey(subject.name) === key) || null;
+}
+
+export function subjectById(data, id) {
+  return (data.subjects || []).find((subject) => Number(subject.id) === Number(id)) || null;
 }
 
 /**
  * Colonnes à afficher pour la portée courante.
- * - Une classe : ses matières actives, avec ses noms et ses barèmes.
- * - Toute l'école : le catalogue commun, pour garder des colonnes stables.
+ * - Une classe : ses matières, avec leurs barèmes et coefficients.
+ * - Toute l'école : les intitulés présents dans les classes exportées, regroupés
+ *   par nom. Chaque élève est ensuite rattaché à la matière de sa propre classe.
  */
 export function scopeSubjects(data, classFilter = 'all') {
-  if (classFilter !== 'all' && classFilter != null) return subjectsForClass(data, classFilter);
-  const used = new Set();
-  for (const student of data.students || []) {
-    for (const entry of subjectsForClass(data, student.class_id)) used.add(Number(entry.id));
+  if (classFilter !== 'all' && classFilter != null) {
+    return subjectsForClass(data, classFilter)
+      .map((subject) => ({ ...subject, key: normalizeSubjectKey(subject.name) }));
   }
-  return (data.subjects || [])
-    .filter((subject) => !(data.students || []).length || used.has(Number(subject.id)))
-    .map((subject) => ({ ...subject, displayName: subject.name, config: null }));
+
+  const usedClasses = new Set(
+    (data.students || [])
+      .filter((student) => !data.activeYear || (student.school_year || data.activeYear) === data.activeYear)
+      .map((student) => Number(student.class_id)),
+  );
+  const grouped = new Map();
+  for (const subject of data.subjects || []) {
+    if (usedClasses.size && !usedClasses.has(Number(subject.class_id))) continue;
+    const key = normalizeSubjectKey(subject.name);
+    if (!key) continue;
+    if (!grouped.has(key)) {
+      grouped.set(key, {
+        id: null,
+        class_id: null,
+        key,
+        name: subject.name,
+        scale: null,
+        coefficient: null,
+        counts: true,
+        rounding: 0,
+      });
+    }
+  }
+  return [...grouped.values()].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
 }
 
-/** Moyenne d'une matière, arrondie selon le réglage de la classe. */
-export function roundSubjectAverage(value, config) {
-  const scale = normalizeScale(config?.scale);
+/** Matière d'un élève correspondant à une colonne d'affichage. */
+export function subjectForColumn(data, student, column) {
+  if (!column) return null;
+  if (column.id && Number(column.class_id) === Number(student.class_id)) {
+    return subjectById(data, column.id);
+  }
+  return subjectForClassByName(data, student.class_id, column.key || column.name);
+}
+
+/** Moyenne d'une matière, arrondie selon le réglage de la matière. */
+export function roundSubjectAverage(value, subject) {
+  const scale = normalizeScale(subject?.scale);
   const clamped = Math.min(scale, Math.max(0, Number(value)));
-  const step = normalizeRounding(config?.rounding);
+  const step = normalizeRounding(subject?.rounding);
   const rounded = step > 0 ? Math.round(clamped / step) * step : clamped;
   return Math.round(Math.min(scale, rounded) * 100) / 100;
 }
@@ -101,7 +128,7 @@ export function weightedGeneralAverage(entries) {
   let total = 0;
   let weights = 0;
   for (const entry of entries) {
-    if (entry.average == null || !entry.counts) continue;
+    if (entry.average == null || entry.counts === false) continue;
     const coefficient = Number(entry.coefficient);
     if (!(coefficient > 0)) continue;
     const normalized = (entry.average / normalizeScale(entry.scale)) * 10;

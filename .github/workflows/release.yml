@@ -39,11 +39,12 @@ jobs:
 
             ### Nouveautés
 
-            - **Matières configurables par classe** : nom affiché, barème sur 10 ou sur 20, coefficient et arrondi.
-            - La saisie utilise automatiquement le barème de la classe de l’élève.
-            - Moyennes générales pondérées sur 10, classements et export Excel alignés sur ces réglages.
-            - Conversion confirmée des notes lors d’un changement de classe, de barème ou d’une réinitialisation.
-            - Migration automatique des données existantes (IndexedDB v3), sans perte.
+            - **Une matière par classe** : chaque matière porte son propre nom, barème sur 10 ou sur 20, coefficient, arrondi et prise en compte dans la moyenne.
+            - Le même intitulé peut exister dans plusieurs classes avec des barèmes différents.
+            - Changement de classe d’un élève sans perte de notes : rattachement aux matières de la classe d’arrivée et conversion si le barème diffère.
+            - Conversion proposée lors d’un changement de barème ; changement de classe refusé si la matière possède déjà des notes.
+            - Export Excel adapté : intitulés regroupés pour toute l’école, barème et coefficient appliqués selon la classe de chaque élève.
+            - Migration automatique des données existantes (IndexedDB v3 vers v4), sans perte.
             - Organisation des élèves par classe et par année scolaire, fiche élève enrichie et export Excel.
 
             ### Installation
