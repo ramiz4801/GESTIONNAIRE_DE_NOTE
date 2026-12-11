@@ -129,4 +129,5 @@ Date : 2026-11-30
 - SHA-256 AAB : `1b1f5f9761f39f934238ec219991281ec47369ee7b71136b914608acaf9b7c72`.
 - SHA-256 APK release : `6339e433aff5399966a910f7b9a0904565b3a37c58fbc9c53272a195d0e865a6`.
 - SHA-256 APK universel : `9c9e8751eee09722f6c3f0c3fdca0beee07c418c5e409bdfce941ddcd9d10ef4`.
+- Publiée le 11 décembre 2026 : PWA `https://ramiz4801.github.io/GESTIONNAIRE_DE_NOTE/app/` et release `v1.5.0` avec l'APK universel.
 - Non testé sur appareil/émulateur dans cet environnement : validation statique et test des ressources embarquées uniquement.
