@@ -1,6 +1,6 @@
 # Artefacts Android signés
 
-**Version 1.5.0** (`versionCode` 9) — une matière par classe : nom, barème, coefficient et arrondi propres à chaque matière, même intitulé possible dans plusieurs classes.
+**Version 1.5.1** (`versionCode` 10) — une matière par classe, et noms des élèves de sexe féminin en rouge dans l’export Excel.
 
 | Fichier | Description |
 | --- | --- |

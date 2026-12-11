@@ -18,7 +18,7 @@ Application installable, utilisable **sans réseau** après premier chargement.
   - `Résultats` : titre fusionné avec la classe et l’année, avertissement lecture seule, en-têtes identiques, élèves classés par moyenne décroissante
   - `Configuration` : année active, portée exportée, moyenne générale sur 10, nombre d’élèves et de matières, puis pour chaque classe ses matières avec leur barème, leur coefficient et leur arrondi
   - La colonne `Total brut` additionne les moyennes des matières sans conversion ; la colonne `Moyenne /10` applique la règle des coefficients. Les valeurs mises en cache correspondent au recalcul Excel. La feuille `Résultats` est un instantané : réexporter après modification des notes.
-  - **Mise en forme alignée sur le modèle** : Arial, en-têtes bleu `#2E75B6` / gris-bleu `#1F4E79` / vert `#375623` / orange `#C55A11`, bordures fines `#B8CCE4`, lignes alternées, titres et avertissements fusionnés, volets figés (`D3`, `F7`) et couleurs d’onglet.
+  - **Mise en forme alignée sur le modèle** : Arial, en-têtes bleu `#2E75B6` / gris-bleu `#1F4E79` / vert `#375623` / orange `#C55A11`, bordures fines `#B8CCE4`, lignes alternées, titres et avertissements fusionnés, volets figés (`D3`, `F7`) et couleurs d’onglet. Les noms des élèves de sexe féminin sont affichés en rouge dans `Notes` et `Résultats`.
 
 Les exports/imports **JSON**, **CSV** et **Texte** ont été retirés de l’application pour simplifier l’interface et le parcours utilisateur. Seul l’export Excel est conservé.
 

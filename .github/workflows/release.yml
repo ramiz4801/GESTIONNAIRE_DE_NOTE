@@ -39,6 +39,7 @@ jobs:
 
             ### Nouveautés
 
+            - **Noms des élèves de sexe féminin en rouge** dans les feuilles Notes et Résultats de l’export Excel.
             - **Une matière par classe** : chaque matière porte son propre nom, barème sur 10 ou sur 20, coefficient, arrondi et prise en compte dans la moyenne.
             - Le même intitulé peut exister dans plusieurs classes avec des barèmes différents.
             - Changement de classe d’un élève sans perte de notes : rattachement aux matières de la classe d’arrivée et conversion si le barème diffère.

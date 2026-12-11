@@ -131,3 +131,15 @@ Date : 2026-11-30
 - SHA-256 APK universel : `9c9e8751eee09722f6c3f0c3fdca0beee07c418c5e409bdfce941ddcd9d10ef4`.
 - Publiée le 11 décembre 2026 : PWA `https://ramiz4801.github.io/GESTIONNAIRE_DE_NOTE/app/` et release `v1.5.0` avec l'APK universel.
 - Non testé sur appareil/émulateur dans cet environnement : validation statique et test des ressources embarquées uniquement.
+
+## Version 1.5.1 (11 décembre 2026)
+
+- **Correction demandée** : dans l'export Excel, le nom des élèves de sexe féminin est affiché en rouge (`FF0000`) dans les feuilles `Notes` et `Résultats` ; les noms masculins restent en noir. La feuille `Configuration` le mentionne.
+- Vérification sur les classeurs générés (application locale et ressources embarquées dans l'APK) : `Alice Test` en `FFFF0000`, `Brahim Test` sans couleur.
+- Service Worker passé à `gdn-offline-v19` pour que les installations existantes reçoivent la correction. La base reste en version 4.
+- Build Android 1.5.1 : `assembleRelease` et `bundleRelease` réussis avec `versionCode` 10 et `versionName` 1.5.1 ; APK universel généré par `bundletool` ; signature `gdn-upload` vérifiée (`apksigner`) et `aapt dump badging` conforme.
+- Les ressources web embarquées dans l'APK sont identiques à `apps/offline` et le scénario fonctionnel complet est réussi sur ces ressources.
+- SHA-256 AAB : `7c34bb3414a9cf726c9b1d536e1b68ce1e62488a08e1ba508014962c9eb55ea7`.
+- SHA-256 APK release : `74b384fb51f69887f9c67c625a2dd1c9e419dfdf7ce800ae0399c62dd23ec1dd`.
+- SHA-256 APK universel : `c9858741650b3cbba26693a2b1e96b070f0e8f62a1180b6d1093a053401e5ed9`.
+- Non testé sur appareil/émulateur dans cet environnement : validation statique et test des ressources embarquées uniquement.

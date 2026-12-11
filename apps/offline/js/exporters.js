@@ -144,6 +144,7 @@ const STYLE_DEFS = [
   { id: 'hdrObs', font: { name: 'Arial', size: 11, bold: true, color: 'FFFFFF' }, fill: '1F4E79', border: 'FFFFFF', align: { h: 'Center', v: 'Center' } },
 
   { id: 'data', font: { name: 'Calibri', size: 11 }, border: 'B8CCE4', align: { h: 'Left', v: 'Center' } },
+  { id: 'dataF', font: { name: 'Calibri', size: 11, color: 'FF0000' }, border: 'B8CCE4', align: { h: 'Left', v: 'Center' } },
   { id: 'dataCtr', font: { name: 'Calibri', size: 11 }, border: 'B8CCE4', align: { h: 'Center', v: 'Center' } },
   { id: 'idx1', font: { name: 'Arial', size: 11 }, fill: 'FFFFFF', border: 'B8CCE4', align: { h: 'Center', v: 'Center' } },
   { id: 'idx2', font: { name: 'Arial', size: 11 }, fill: 'DEEAF1', border: 'B8CCE4', align: { h: 'Center', v: 'Center' } },
@@ -158,6 +159,8 @@ const STYLE_DEFS = [
 
   { id: 'resData1', font: { name: 'Calibri', size: 11 }, fill: 'DEEAF1', border: 'B8CCE4', align: { h: 'Left', v: 'Center' } },
   { id: 'resData2', font: { name: 'Calibri', size: 11 }, fill: 'FFFFFF', border: 'B8CCE4', align: { h: 'Left', v: 'Center' } },
+  { id: 'resData1F', font: { name: 'Calibri', size: 11, color: 'FF0000' }, fill: 'DEEAF1', border: 'B8CCE4', align: { h: 'Left', v: 'Center' } },
+  { id: 'resData2F', font: { name: 'Calibri', size: 11, color: 'FF0000' }, fill: 'FFFFFF', border: 'B8CCE4', align: { h: 'Left', v: 'Center' } },
   { id: 'resCtr1', font: { name: 'Calibri', size: 11 }, fill: 'DEEAF1', border: 'B8CCE4', align: { h: 'Center', v: 'Center' } },
   { id: 'resCtr2', font: { name: 'Calibri', size: 11 }, fill: 'FFFFFF', border: 'B8CCE4', align: { h: 'Center', v: 'Center' } },
 
@@ -567,7 +570,7 @@ function buildNotesSheet(state, stats, ranks) {
     const even = i % 2 === 0;
     const row = [
       cell(i + 1, even ? 'idx1' : 'idx2'),
-      cell(s.name, 'data'),
+      cell(s.name, s.sex === 'F' ? 'dataF' : 'data'),
       cell(classLabel(state, s), 'dataCtr'),
       cell(formatBirthdate(s.birthdate), 'dataCtr'),
       cell(sexLabel(s.sex), 'dataCtr'),
@@ -624,10 +627,11 @@ function buildResultsSheet(state, stats, ranks) {
     const avg = stats.studentStats[s.id]?.average;
     const even = i % 2 === 0;
     const textStyle = even ? 'resData1' : 'resData2';
+    const nameStyle = s.sex === 'F' ? (even ? 'resData1F' : 'resData2F') : textStyle;
     const ctrStyle = even ? 'resCtr1' : 'resCtr2';
     rows.push([
       cell(i + 1, even ? 'idx2' : 'idx1'),
-      cell(s.name, textStyle),
+      cell(s.name, nameStyle),
       cell(classLabel(state, s), ctrStyle),
       cell(formatBirthdate(s.birthdate), ctrStyle),
       cell(sexLabel(s.sex), ctrStyle),
@@ -711,7 +715,7 @@ function buildConfigSheet(state) {
   }
 
   rows.push([]);
-  rows.push([cell('Moyenne d’une matière = moyenne de ses notes, arrondie selon le réglage de la matière. Moyenne générale = somme des moyennes ramenées sur 10 et pondérées par leur coefficient, divisée par la somme des coefficients. Les matières hors moyenne sont ignorées. Chaque matière appartient à une seule classe ; un même intitulé peut exister dans plusieurs classes avec des barèmes différents.', 'cfgWarn', 'String', null, 4)]);
+  rows.push([cell('Moyenne d’une matière = moyenne de ses notes, arrondie selon le réglage de la matière. Moyenne générale = somme des moyennes ramenées sur 10 et pondérées par leur coefficient, divisée par la somme des coefficients. Les matières hors moyenne sont ignorées. Chaque matière appartient à une seule classe ; un même intitulé peut exister dans plusieurs classes avec des barèmes différents. Les noms des élèves de sexe féminin sont affichés en rouge dans les feuilles Notes et Résultats.', 'cfgWarn', 'String', null, 4)]);
   rows.push([]);
   rows.push([cell('ATTENTION : après avoir modifié une matière, réexportez le classeur pour mettre à jour les feuilles Notes et Résultats.', 'cfgWarn', 'String', null, 4)]);
 
