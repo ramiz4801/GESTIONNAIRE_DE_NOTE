@@ -13,6 +13,7 @@ export function normalizeScale(value) {
 }
 
 export function normalizeCoefficient(value, scale) {
+  if (value === '' || value == null) return normalizeScale(scale) / 10;
   const number = Number(value);
   if (Number.isFinite(number) && number >= 0 && number <= 100) return number;
   return normalizeScale(scale) / 10;

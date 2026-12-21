@@ -8,6 +8,7 @@ venv/
 .venv/
 env/
 ENV/
+.pytest_cache/
 
 # Flask/instance
 instance/
@@ -17,12 +18,26 @@ instance/
 # Build / packaging artifacts
 build/
 dist/
-# L'APK portable est distribué avec le dépôt, contrairement aux autres artefacts de build.
-!apps/offline/dist/
-!apps/offline/dist/gestionnaire-notes.apk
 *.spec.bak
 *.egg-info/
 application_ramiz.zip
+
+# Android / mobiles
+*.apk
+*.aab
+*.jks
+*.keystore
+apps/android/android/keystore.properties
+apps/android/android/local.properties
+apps/android/android/.gradle/
+apps/android/android/build/
+apps/android/android/app/build/
+apps/android/android/capacitor-cordova-android-plugins/build/
+apps/android/android/app/src/main/assets/public/
+site/app/
+apps/desktop/web/
+apps/desktop/build/
+apps/desktop/release/
 
 # Generated data/exports
 data/
@@ -36,6 +51,10 @@ data/
 .DS_Store
 Thumbs.db
 
+# Node
+node_modules/
+npm-debug.log*
+
 # Env
 .env
 .env.*
@@ -44,8 +63,18 @@ Thumbs.db
 # Logs
 *.log
 
-# Node (future offline PWA tooling)
-node_modules/
-apps/desktop/build/
-apps/desktop/release/
-apps/desktop/web/
+# Fichiers générés depuis les sources (scripts/sync_web.py) — ne pas versionner
+docs/app/
+docs/index.html
+apps/offline/version.json
+apps/offline/sw.js
+apps/android/node_modules
+apps/android/node_modules/
+
+# Fichiers personnels locaux à la racine (jamais versionnés)
+/.~lock.modi.docx#
+/modi.docx
+/photo_*.jpg
+/gestionnaire-notes-universal*.apk
+/CV_Ramiz.pdf
+/Exament_Classement.xlsm

@@ -6,7 +6,7 @@ sont stockées dans IndexedDB, dans le profil de l'application.
 
 ## Fonctionnalités
 
-- exactement les mêmes écrans et calculs que la version web/Android 1.3.0 :
+- les mêmes écrans et calculs que la version hors ligne courante (source `version.properties`, 1.5.2) :
   classes, années scolaires, fiches élèves, notes, statistiques et export Excel ;
 - fenêtre native Windows, menus Édition/Affichage, raccourcis copier-coller ;
 - export Excel enregistré automatiquement dans le dossier `Téléchargements` ;
@@ -28,7 +28,7 @@ Le script télécharge Electron si `ELECTRON_ZIP` n'est pas fourni, assemble le 
 `build/win-unpacked`, puis produit :
 
 ```text
-release/Gestionnaire-de-Notes-1.3.0-Windows-x64-portable.zip
+release/Gestionnaire-de-Notes-<version>-Windows-x64-portable.zip
 ```
 
 L'utilisateur décompresse l'archive et lance `Gestionnaire-de-Notes.exe`.
@@ -40,7 +40,7 @@ cd apps/desktop
 MAKENSIS=/chemin/makensis NSISDIR=/chemin/nsis/share/nsis ./scripts/build-installer.sh
 ```
 
-Produit `release/Gestionnaire-de-Notes-1.3.0-Setup.exe`. L'installation se fait par
+Produit `release/Gestionnaire-de-Notes-<version>-Setup.exe`. L'installation se fait par
 utilisateur (aucun droit administrateur), avec raccourcis Bureau et menu Démarrer, et
 un désinstalleur. Les données de `%APPDATA%` sont conservées à la désinstallation.
 
@@ -62,8 +62,8 @@ npm run dist:win
 - Données : `%APPDATA%\Gestionnaire de Notes` (IndexedDB).
 - Ne pas supprimer ce dossier lors d'une mise à jour.
 - L'export Excel est déposé dans le dossier `Téléchargements` de Windows.
-- Il n'existe pas encore d'import de sauvegarde : conserver le dossier de données
-  ou exporter régulièrement les résultats.
+- Une sauvegarde et une restauration JSON complètes sont disponibles dans l'onglet
+  Données de l'application ; conserver aussi le dossier de données en cas de mise à jour.
 
 ## Limites connues
 

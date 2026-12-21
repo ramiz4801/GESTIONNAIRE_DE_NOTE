@@ -1,0 +1,10 @@
+{
+	"appId": "com.gdn.notes.offline",
+	"appName": "Gestionnaire de Notes",
+	"webDir": "www",
+	"bundledWebRuntime": false,
+	"loggingBehavior": "none",
+	"server": {
+		"androidScheme": "https"
+	}
+}

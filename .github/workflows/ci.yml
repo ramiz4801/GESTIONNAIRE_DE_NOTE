@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-tests:
+    name: Tests hors ligne (Node)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Synchroniser les fichiers générés
+        run: python3 scripts/sync_web.py
+      - name: Tests de la logique et des exports
+        run: node --test tests/offline/*.test.js
+
+  online-tests:
+    name: Tests Flask online
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installer les dépendances
+        run: pip install -r apps/online/requirements.txt
+      - name: Lancer les tests online
+        run: python -m unittest discover -s tests/online -p 'test_*.py' -v
+
+  lint:
+    name: Lint et intégrité du dépôt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Synchroniser puis vérifier
+        run: |
+          python3 scripts/sync_web.py
+          python3 scripts/lint.py

@@ -1,11 +1,18 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "GestionnaireDeNoteExport",
+  "description": "Contrat partagé entre l'application online (export/import JSON) et l'application offline (sauvegarde/restauration JSON).",
   "type": "object",
   "required": ["schemaVersion", "exportedAt", "data"],
   "properties": {
     "schemaVersion": { "type": "integer", "const": 1 },
     "exportedAt": { "type": "string", "format": "date-time" },
+    "kind": {
+      "type": "string",
+      "const": "gestionnaire-notes-offline-backup",
+      "description": "Marqueur optionnel présent dans les sauvegardes hors ligne."
+    },
+    "appVersion": { "type": "string" },
     "data": {
       "type": "object",
       "required": ["students", "subjects", "grades"],
@@ -18,10 +25,12 @@
             "properties": {
               "id": { "type": "integer" },
               "name": { "type": "string" },
-              "average": {
-                "type": ["number", "null"],
-                "description": "Champ hérité de l'application online (moyenne non pondérée). Non utilisé lors d'un import."
-              }
+              "class_id": { "type": "integer" },
+              "school_year": { "type": "string" },
+              "sex": { "type": "string", "enum": ["", "F", "M"] },
+              "birthdate": { "type": "string" },
+              "notes": { "type": "string" },
+              "created_at": { "type": "string" }
             }
           }
         },
@@ -33,17 +42,21 @@
             "properties": {
               "id": { "type": "integer" },
               "name": { "type": "string" },
+              "class_id": { "type": "integer" },
               "scale": {
                 "type": "integer",
                 "enum": [10, 20],
                 "default": 20,
-                "description": "Barème de la matière. Une matière /20 compte coefficient 2, une matière /10 coefficient 1 dans la moyenne générale sur 10."
+                "description": "Barème de la matière. Une matière /20 compte coefficient 2, une matière /10 coefficient 1 dans la moyenne générale."
               },
               "coefficient": {
                 "type": "number",
-                "exclusiveMinimum": 0,
-                "description": "Champ hérité, conservé pour l'interopérabilité. Dérivé du barème : 2 pour /20, 1 pour /10."
-              }
+                "minimum": 0,
+                "maximum": 100,
+                "description": "Coefficient de la matière dans la moyenne générale. En online il est dérivé du barème (2 pour /20, 1 pour /10)."
+              },
+              "counts": { "type": "boolean" },
+              "rounding": { "type": "number", "enum": [0, 0.25, 0.5, 1] }
             }
           }
         },
@@ -59,6 +72,30 @@
               "value": { "type": "number", "minimum": 0, "maximum": 20 },
               "created_at": { "type": "string" }
             }
+          }
+        },
+        "classes": {
+          "type": "array",
+          "description": "Classes de l'application hors ligne.",
+          "items": {
+            "type": "object",
+            "required": ["id", "name"],
+            "properties": {
+              "id": { "type": "integer" },
+              "name": { "type": "string" },
+              "order": { "type": "number" }
+            }
+          }
+        },
+        "settings": {
+          "type": "object",
+          "description": "Réglages de l'application hors ligne.",
+          "properties": {
+            "schoolYears": {
+              "type": "array",
+              "items": { "type": "string", "pattern": "^\\d{4}-\\d{4}$" }
+            },
+            "activeSchoolYear": { "type": "string", "pattern": "^\\d{4}-\\d{4}$" }
           }
         }
       }

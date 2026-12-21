@@ -1,0 +1,16 @@
+# Build outputs and local configuration
+.gradle/
+build/
+app/build/
+capacitor-cordova-android-plugins/build/
+local.properties
+keystore.properties
+*.jks
+*.keystore
+
+# Generated web assets (see scripts/sync-web.mjs)
+app/src/main/assets/public/
+
+# IDE
+.idea/
+*.iml

@@ -12,7 +12,7 @@
 </head>
 <body>
     <header class="app-header">
-        <a class="brand" href="{{ url_for('index') }}">
+        <a class="brand" href="{{ url_for('web.index') }}">
             <span class="brand-mark" aria-hidden="true">
                 <svg viewBox="0 0 48 48" width="38" height="38" role="img" aria-label="Logo Gestionnaire de Notes">
                     <defs>
@@ -45,13 +45,13 @@
 
     <main class="app-shell">
         <nav class="tabs" aria-label="Navigation principale">
-            <a href="{{ url_for('index') }}" class="tab {% if active_page == 'index' %}is-active{% endif %}">
+            <a href="{{ url_for('web.index') }}" class="tab {% if active_page == 'index' %}is-active{% endif %}">
                 <span class="tab-icon" aria-hidden="true">✎</span><span>Saisie</span>
             </a>
-            <a href="{{ url_for('results') }}" class="tab {% if active_page == 'results' %}is-active{% endif %}">
+            <a href="{{ url_for('web.results') }}" class="tab {% if active_page == 'results' %}is-active{% endif %}">
                 <span class="tab-icon" aria-hidden="true">▤</span><span>Résultats</span>
             </a>
-            <a href="{{ url_for('about') }}" class="tab {% if active_page == 'about' %}is-active{% endif %}">
+            <a href="{{ url_for('web.about') }}" class="tab {% if active_page == 'about' %}is-active{% endif %}">
                 <span class="tab-icon" aria-hidden="true">ⓘ</span><span>À propos</span>
             </a>
         </nav>
@@ -73,7 +73,7 @@
     <footer class="app-footer">
         <span>Gestionnaire de Notes</span>
         <span class="footer-links">
-            <a href="{{ url_for('api_export') }}">API JSON</a>
+            <a href="{{ url_for('api.export') }}">API JSON</a>
         </span>
     </footer>
 

@@ -1,10 +1,42 @@
 # Gestionnaire de Notes - Online + Offline
 
-Ce dépôt contient deux approches du même projet :
+Ce dépôt contient deux approches du même projet, avec un contrat de données partagé :
 
+- `apps/offline/` : version PWA installable, utilisable hors ligne (source de la version web, Android et bureau)
 - `apps/online/` : version web Flask (avec réseau, mono-utilisateur)
-- `apps/offline/` : version PWA installable, utilisable hors ligne
-- `shared/schema/` : contrat de données partagé pour import/export
+- `apps/android/` : projet Capacitor/Android qui embarque la PWA (sources et wrapper Gradle)
+- `apps/desktop/` : projet Electron Windows qui embarque la PWA
+- `shared/schema/data.schema.json` : contrat JSON partagé pour l’export/import et la sauvegarde/restauration
+- `documentation/` : documentation technique et guides de publication
+- `docs/` : site public généré (GitHub Pages) — ne pas modifier `docs/index.html` ni `docs/app/` à la main
+- `version.properties` : **source unique de version** (`versionName`, `versionCode`, `apkSha256`)
+
+## Version et fichiers générés
+
+`version.properties` pilote la version de l’application, le cache du Service Worker, le site public et les paquets Android/bureau.
+
+```bash
+python3 scripts/sync_web.py          # régénère toutes les copies dérivées
+python3 scripts/sync_web.py --check  # vérifie qu’il n’y a aucune dérive
+```
+
+Sont générés (et ignorés par Git) : `apps/offline/version.json`, `apps/offline/sw.js`, `docs/index.html`, `docs/app/`, les assets Android embarqués et `apps/desktop/web/`. Les sources sont `apps/offline/`, `docs/index.template.html` et `apps/offline/sw.template.js`.
+
+## Tests et lint
+
+```bash
+# Tests de la logique hors ligne (Node 22+)
+node --test tests/offline/*.test.js
+
+# Tests de l'application Flask online (dans son environnement virtuel)
+cd apps/online
+.venv/bin/python -m unittest discover -s ../../tests/online -p 'test_*.py' -v
+
+# Lint / syntaxe / contrôle des fichiers générés et des binaires suivis
+python3 scripts/lint.py
+```
+
+Les workflows GitHub Actions `.github/workflows/ci.yml` (tests, lint), `release.yml` (build Android depuis les sources sur tag `v*`) et `pages.yml` (publication du site `docs/` généré) automatisent ces contrôles.
 
 ## Android
 
@@ -12,10 +44,9 @@ Ce dépôt contient deux approches du même projet :
 
 - Page de téléchargement (GitHub Pages) : <https://ramiz4801.github.io/GESTIONNAIRE_DE_NOTE/>
 - Dernière version (GitHub Releases) : <https://github.com/ramiz4801/GESTIONNAIRE_DE_NOTE/releases/latest>
-- APK universel signé à diffuser : `apps/android/release/gestionnaire-notes-universal.apk` — voir `docs/android-apk.md`.
-- AAB signé pour Play Store : `apps/android/release/gestionnaire-notes-play-store.aab` — voir `docs/play-store.md`.
-- Politique de confidentialité : `docs/privacy-policy.md`.
-- Publication automatique : pousser un tag `v*` déclenche `.github/workflows/release.yml`.
+- L’APK et l’AAB ne sont plus versionnés : ils sont construits depuis `apps/android/` par `.github/workflows/release.yml` à partir d’un tag `v*`. Voir `documentation/android-apk.md` et `documentation/play-store.md`.
+- Politique de confidentialité : `documentation/privacy-policy.md`.
+- La clé de signature reste hors dépôt (secrets GitHub Actions ou `~/.cache/gdn-android/`).
 
 ## Démarrage rapide (online)
 
@@ -29,10 +60,13 @@ flask --app app db upgrade   # applique les migrations fournies
 python app.py
 ```
 
-Application: http://localhost:5000
+Application : http://localhost:5000 — voir `apps/online/README.md` (authentification Basic optionnelle, CSRF, en-têtes de sécurité, structure en factory/blueprints/services).
 
 ## Notes
-- La base n'est plus réinitialisée au démarrage.
-- Les migrations Flask-Migrate sont versionnées dans `apps/online/migrations/`.
+
+- La base n’est plus réinitialisée ni créée automatiquement au démarrage : utiliser uniquement `flask --app app db upgrade`.
+- La colonne héritée `student.average` a été supprimée par migration ; les moyennes sont calculées à la volée depuis les notes.
 - En ligne, chaque matière a son barème /10 ou /20 ; en hors ligne, chaque matière est rattachée à une classe avec son propre barème, coefficient et arrondi. La moyenne générale est toujours ramenée sur 10.
-- API JSON disponible: `/api/export`, `/api/import`, `/api/students`, `/api/subjects`, `/api/grades`, `/api/stats`.
+- La version hors ligne propose la sauvegarde et la restauration JSON complète des données locales (onglet Données), au format compatible avec le contrat partagé.
+- API JSON disponible : `/api/export`, `/api/import`, `/api/students`, `/api/subjects`, `/api/grades`, `/api/stats`.
+- Les fichiers personnels de la racine (documents, photos, archives, APK téléchargés) sont ignorés par Git.

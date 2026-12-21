@@ -1,4 +1,4 @@
-name: Publier l'APK Android
+name: Publier l'APK Android depuis les sources
 
 on:
   push:
@@ -16,44 +16,97 @@ jobs:
       - name: Récupérer le dépôt
         uses: actions/checkout@v4
 
-      - name: Préparer l'APK et l'empreinte
+      - name: Vérifier la cohérence version.properties / tag
         run: |
           set -euo pipefail
-          cp apps/android/release/gestionnaire-notes-universal.apk Gestionnaire-de-Notes.apk
-          sha256sum Gestionnaire-de-Notes.apk > Gestionnaire-de-Notes.apk.sha256
-          cat Gestionnaire-de-Notes.apk.sha256
+          VERSION_NAME="$(grep '^versionName=' version.properties | cut -d= -f2 | tr -d '[:space:]')"
+          if [ "v${VERSION_NAME}" != "${GITHUB_REF_NAME}" ]; then
+            echo "Le tag ${GITHUB_REF_NAME} ne correspond pas à versionName=${VERSION_NAME}." >&2
+            exit 1
+          fi
+          echo "Version confirmée : ${VERSION_NAME}"
+
+      - name: Installer Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Installer le SDK Android
+        uses: android-actions/setup-android@v3
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Installer les dépendances Capacitor
+        working-directory: apps/android
+        run: npm ci
+
+      - name: Générer les assets web embarqués
+        run: python3 scripts/sync_web.py --android
+
+      - name: Configurer la signature release
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEYSTORE_PATH: ${{ runner.temp }}/release-keystore.jks
+        run: |
+          set -euo pipefail
+          if [ -z "${ANDROID_KEYSTORE_BASE64}" ]; then
+            echo "Secret ANDROID_KEYSTORE_BASE64 manquant (clé de signature hors dépôt)." >&2
+            exit 1
+          fi
+          echo "${ANDROID_KEYSTORE_BASE64}" | base64 -d > "${KEYSTORE_PATH}"
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          Path("apps/android/android/keystore.properties").write_text(
+              "\n".join([
+                  f"storeFile={os.environ['KEYSTORE_PATH']}",
+                  f"storePassword={os.environ['ANDROID_KEYSTORE_PASSWORD']}",
+                  f"keyAlias={os.environ['ANDROID_KEY_ALIAS']}",
+                  f"keyPassword={os.environ['ANDROID_KEY_PASSWORD']}",
+              ]) + "\n",
+              encoding="utf-8",
+          )
+          PY
+
+      - name: Construire l'APK et l'AAB signés
+        working-directory: apps/android/android
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease bundleRelease
+
+      - name: Préparer les artefacts de release
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp apps/android/android/app/build/outputs/apk/release/app-release.apk dist/Gestionnaire-de-Notes.apk
+          cp apps/android/android/app/build/outputs/bundle/release/app-release.aab dist/Gestionnaire-de-Notes.aab
+          (cd dist && sha256sum Gestionnaire-de-Notes.apk > Gestionnaire-de-Notes.apk.sha256)
+          (cd dist && sha256sum Gestionnaire-de-Notes.aab > Gestionnaire-de-Notes.aab.sha256)
+          cat dist/*.sha256
+
+      - name: Nettoyer les secrets temporaires
+        if: always()
+        run: |
+          rm -f "${{ runner.temp }}/release-keystore.jks" apps/android/android/keystore.properties
 
       - name: Créer la Release GitHub
         uses: softprops/action-gh-release@v2
         with:
           name: "Gestionnaire de Notes ${{ github.ref_name }}"
-          body: |
-            ## Gestionnaire de Notes ${{ github.ref_name }}
-
-            Application Android hors ligne.
-
-            - **Téléchargement direct** : [Gestionnaire-de-Notes.apk](https://github.com/${{ github.repository }}/releases/latest/download/Gestionnaire-de-Notes.apk)
-            - **Empreinte SHA-256** : fichier `Gestionnaire-de-Notes.apk.sha256`
-            - **Configuration requise** : Android 7.0 ou supérieur
-            - **Taille** : environ 3,6 Mo
-
-            ### Nouveautés
-
-            - **Saisie simplifiée de la date de naissance** : champ au clavier au format `JJ/MM/AAAA` (comme le nom), avec insertion automatique des `/` et validation de la date (date réelle, années bissextiles, pas de date future).
-            - Cette version inclut toutes les fonctionnalités de la 1.5.1 : matières rattachées aux classes avec barème, coefficient et arrondi propres, noms des élèves de sexe féminin en rouge dans les feuilles `Notes` et `Résultats` de l’export Excel, et migration automatique des données (IndexedDB v3 vers v4).
-
-            ### Installation
-
-            1. Téléchargez l'APK sur votre téléphone.
-            2. Ouvrez le fichier depuis les notifications ou le dossier « Téléchargements ».
-            3. Autorisez l'installation depuis cette source si Android le demande.
-            4. Si Play Protect affiche un avertissement, choisissez « Installer quand même ».
-
-            Vos données restent sur votre téléphone. Pour mettre à jour, installez la nouvelle version par-dessus l'ancienne.
-          files: |
-            Gestionnaire-de-Notes.apk
-            Gestionnaire-de-Notes.apk.sha256
           generate_release_notes: true
           fail_on_unmatched_files: true
           draft: false
           prerelease: false
+          files: |
+            dist/Gestionnaire-de-Notes.apk
+            dist/Gestionnaire-de-Notes.apk.sha256
+            dist/Gestionnaire-de-Notes.aab
+            dist/Gestionnaire-de-Notes.aab.sha256

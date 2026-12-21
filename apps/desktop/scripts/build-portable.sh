@@ -7,6 +7,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Garantit que version.json/sw.js et les copies dérivées sont à jour.
+python3 "${ROOT}/../scripts/sync_web.py" >/dev/null
 VERSION="$(python3 -c "import json;print(json.load(open('${ROOT}/package.json'))['version'])")"
 ELECTRON_VERSION="$(python3 -c "import json;print(json.load(open('${ROOT}/package.json'))['devDependencies']['electron'])")"
 WORK="${WORK:-${ROOT}/build}"
@@ -36,7 +38,7 @@ cp "${ROOT}/package.json" "${ROOT}/main.js" "${ROOT}/preload.js" \
 
 # Copie de la PWA hors ligne (sans documentation ni builds).
 rsync -a --delete \
-  --exclude='*.md' --exclude='dist/' --exclude='__*.html' \
+  --exclude='*.md' --exclude='dist/' --exclude='__*.html' --exclude='sw.template.js' \
   "${ROOT}/../offline/" "${STAGE}/resources/app/web/"
 
 mv "${STAGE}/electron.exe" "${STAGE}/Gestionnaire-de-Notes.exe"

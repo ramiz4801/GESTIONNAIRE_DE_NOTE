@@ -4,14 +4,13 @@ import {
   normalizeSubject,
   normalizeSubjectKey,
 } from './subjects.js';
+import { UNASSIGNED_CLASS_ID } from './domain/school.js';
 
 const DB_NAME = 'gestionnaire-notes-offline';
 const DB_VERSION = 4;
 const SUBJECTS_MIGRATION_KEY = 'subjectsPerClassMigrated';
 
-export { normalizeScale };
-
-export const UNASSIGNED_CLASS_ID = 7;
+export { normalizeScale, UNASSIGNED_CLASS_ID };
 
 export const DEFAULT_CLASSES = [
   { id: 1, name: 'CP1', order: 1 },
@@ -399,22 +398,40 @@ export async function updateStudent(db, id, data) {
   await txDone(tx);
 }
 
-export async function updateSubject(db, id, data = {}) {
-  const tx = db.transaction('subjects', 'readwrite');
+export async function updateSubject(db, id, data = {}, options = {}) {
+  const tx = db.transaction(['subjects', 'grades'], 'readwrite');
   const store = tx.objectStore('subjects');
-  const subject = await reqp(store.get(Number(id)));
-  if (!subject) {
+  try {
+    const subject = await reqp(store.get(Number(id)));
+    if (!subject) {
+      await txDone(tx);
+      return null;
+    }
+    const next = normalizeSubject({ ...subject, ...data });
+    if (!next.name) throw new Error('Le nom de la matière est requis.');
+    if (!next.class_id) throw new Error('La classe de la matière est requise.');
+    await ensureUniqueSubjectName(store, next.class_id, next.name, id);
+    const record = { ...subject, ...next, updated_at: new Date().toISOString() };
+    store.put(record);
+    const factor = Number(options.gradeFactor);
+    if (Number.isFinite(factor) && factor !== 1) {
+      const gradeStore = tx.objectStore('grades');
+      const grades = await reqp(
+        gradeStore.index('subject_id').getAll(IDBKeyRange.only(Number(id))),
+      );
+      for (const grade of grades) {
+        gradeStore.put({
+          ...grade,
+          value: Math.round(Number(grade.value) * factor * 100) / 100,
+        });
+      }
+    }
     await txDone(tx);
-    return null;
+    return record;
+  } catch (error) {
+    try { tx.abort(); } catch (_) { /* transaction déjà terminée */ }
+    throw error;
   }
-  const next = normalizeSubject({ ...subject, ...data });
-  if (!next.name) throw new Error('Le nom de la matière est requis.');
-  if (!next.class_id) throw new Error('La classe de la matière est requise.');
-  await ensureUniqueSubjectName(store, next.class_id, next.name, id);
-  const record = { ...subject, ...next, updated_at: new Date().toISOString() };
-  store.put(record);
-  await txDone(tx);
-  return record;
 }
 
 export async function updateGrade(db, id, value) {
@@ -608,6 +625,108 @@ export async function remapStudentGrades(db, studentId, mappings) {
     });
   }
   await txDone(tx);
+}
+
+/**
+ * Change la classe d'un élève, crée les matières manquantes, remappe/converit
+ * ses notes et met à jour sa fiche dans une seule transaction IndexedDB.
+ * plans : [{ source, target, factor }] ; quand target.id est absent, la matière
+ * est créée dans la classe d'arrivée (target.class_id).
+ */
+export async function moveStudentWithGrades(db, studentId, data = {}, plans = []) {
+  const tx = db.transaction(['students', 'subjects', 'grades'], 'readwrite');
+  try {
+    const studentStore = tx.objectStore('students');
+    const subjectStore = tx.objectStore('subjects');
+    const gradeStore = tx.objectStore('grades');
+    const student = await reqp(studentStore.get(Number(studentId)));
+    if (!student) throw new Error('Élève introuvable.');
+
+    const mappings = [];
+    for (const plan of plans) {
+      let targetId = Number(plan.target?.id);
+      if (!plan.target?.id) {
+        const classId = Number(plan.target?.class_id ?? data.class_id);
+        const record = normalizeSubject({ ...plan.target, class_id: classId });
+        await ensureUniqueSubjectName(subjectStore, record.class_id, record.name);
+        targetId = await reqp(subjectStore.add({
+          ...record,
+          created_at: new Date().toISOString(),
+        }));
+      }
+      mappings.push({
+        from: Number(plan.source.id),
+        to: targetId,
+        factor: Number(plan.factor) || 1,
+      });
+    }
+
+    if (mappings.length) {
+      const bySource = new Map(mappings.map((mapping) => [mapping.from, mapping]));
+      const grades = await reqp(
+        gradeStore.index('student_id').getAll(IDBKeyRange.only(Number(studentId))),
+      );
+      for (const grade of grades) {
+        const mapping = bySource.get(Number(grade.subject_id));
+        if (!mapping) continue;
+        gradeStore.put({
+          ...grade,
+          subject_id: mapping.to,
+          value: Math.round(Number(grade.value) * mapping.factor * 100) / 100,
+        });
+      }
+    }
+
+    const next = { ...student };
+    if ('name' in data) next.name = String(data.name || '').trim();
+    if ('class_id' in data) next.class_id = Number(data.class_id);
+    if ('school_year' in data) next.school_year = data.school_year;
+    if ('sex' in data) next.sex = ['M', 'F'].includes(data.sex) ? data.sex : '';
+    if ('birthdate' in data) next.birthdate = data.birthdate || '';
+    if ('notes' in data) next.notes = String(data.notes || '').trim();
+    if (!next.name) throw new Error('Le nom de l’élève est requis.');
+    if (!next.class_id) throw new Error('La classe de l’élève est requise.');
+    studentStore.put(next);
+    await txDone(tx);
+    return next;
+  } catch (error) {
+    try { tx.abort(); } catch (_) { /* transaction déjà terminée */ }
+    throw error;
+  }
+}
+
+/**
+ * Remplace toutes les données locales par une sauvegarde validée (voir backup.js)
+ * dans une transaction multi-magasins unique.
+ */
+export async function replaceAllFromBackup(db, backup) {
+  const stores = ['students', 'subjects', 'grades', 'classes', 'settings'];
+  if (db.objectStoreNames.contains('class_subjects')) stores.push('class_subjects');
+  const tx = db.transaction(stores, 'readwrite');
+  try {
+    for (const name of stores) tx.objectStore(name).clear();
+    for (const klass of backup.data.classes) {
+      tx.objectStore('classes').add({ id: klass.id, name: klass.name, order: klass.order });
+    }
+    for (const student of backup.data.students) {
+      tx.objectStore('students').add(student);
+    }
+    for (const subject of backup.data.subjects) {
+      tx.objectStore('subjects').add(subject);
+    }
+    for (const grade of backup.data.grades) {
+      tx.objectStore('grades').add(grade);
+    }
+    const settingsStore = tx.objectStore('settings');
+    const settings = backup.data.settings;
+    settingsStore.put({ key: 'activeSchoolYear', value: settings.activeSchoolYear });
+    settingsStore.put({ key: 'schoolYears', value: settings.schoolYears });
+    settingsStore.put({ key: SUBJECTS_MIGRATION_KEY, value: true });
+    await txDone(tx);
+  } catch (error) {
+    try { tx.abort(); } catch (_) { /* transaction déjà terminée */ }
+    throw error;
+  }
 }
 
 export async function convertAllGrades(db, factor) {

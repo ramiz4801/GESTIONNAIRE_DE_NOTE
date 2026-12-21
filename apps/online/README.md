@@ -1,76 +1,87 @@
-# Système de Gestion des Notes
+# Système de Gestion des Notes (online)
 
-Une application web Flask pour gérer les notes des étudiants avec visualisation graphique et export des données.
+Application web Flask mono-utilisateur : gestion des élèves, matières, notes, résultats, graphiques et exports Excel/PDF.
 
-## Fonctionnalités
+## Architecture
 
-- Gestion des étudiants et des matières
-- Barème /10 ou /20 choisi pour chaque matière, modifiable (les notes de la matière sont converties)
-- Moyenne générale toujours sur 10 : matière /20 coefficient 2, matière /10 coefficient 1, plafond 10/10
-- Ajout et suppression des notes (pas d’écran de modification dédié)
-- Classement des élèves et visualisation graphique des moyennes
-- Export des résultats en Excel (non pondéré, barème rappelé dans les en-têtes) et PDF
-- Page « À propos » avec photo, nom, titre, ville et email du créateur (sans téléphone ni CV)
-- API JSON conservée pour l’interopérabilité (`/api/export`, `/api/import`)
+```
+apps/online/
+├── app.py                 # point d'entrée (app = create_app())
+├── gdn/
+│   ├── __init__.py        # factory create_app(), enregistrement blueprints/sécurité
+│   ├── config.py          # configuration (env, secrets, options)
+│   ├── extensions.py      # db, migrate
+│   ├── models.py          # Student, Subject, Grade (sans colonne average)
+│   ├── security.py        # Basic Auth optionnelle, CSRF, en-têtes de sécurité
+│   ├── blueprints/
+│   │   ├── web.py         # pages et formulaires
+│   │   └── api.py         # API JSON /api/*
+│   └── services/
+│       ├── grades.py      # calculs moyennes, statistiques, graphique
+│       ├── exports.py     # génération Excel et PDF
+│       └── contract.py    # validation du contrat partagé shared/schema
+├── migrations/            # migrations Alembic (Flask-Migrate)
+├── static/, templates/
+└── requirements.txt
+```
 
-## Installation
+## Installation et démarrage
 
-1. Cloner le repository
-2. Créer un environnement virtuel :
-   ```bash
-   python -m venv venv
-   source venv/bin/activate  # Linux/Mac
-   venv\Scripts\activate     # Windows
-   ```
-3. Installer les dépendances :
-   ```bash
-   pip install -r requirements.txt
-   ```
+```bash
+cd apps/online
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+flask --app app db upgrade   # applique les migrations, aucune création automatique de tables
+python app.py
+```
 
-## Configuration
+Accès : http://localhost:5000
 
-- Configurer les variables d'environnement (optionnel) :
-  - `SECRET_KEY` : Clé secrète pour la sécurité de l'application
-  - `DATABASE_URL` : URL de la base de données (par défaut : SQLite)
-  - `PORT` : Port d'écoute (par défaut : 5000)
+## Configuration et sécurité
+
+Variables d’environnement principales :
+
+| Variable | Rôle |
+| --- | --- |
+| `SECRET_KEY` | Clé de session Flask (à définir en production). |
+| `DATABASE_URL` | URL SQLAlchemy (SQLite par défaut dans `instance/grades.db`). |
+| `GDN_AUTH_USERNAME` / `GDN_AUTH_PASSWORD` | Active une authentification HTTP Basic si les deux sont définies. |
+| `CSRF_ENABLED` | Jeton CSRF sur les formulaires (`true` par défaut). |
+| `SESSION_COOKIE_SECURE` | Cookies `Secure` derrière HTTPS. |
+| `PORT`, `DEBUG` | Écoute et mode debug. |
+
+Protections intégrées :
+
+- jetons CSRF sur tous les formulaires POST (champ `csrf_token`, ou en-tête `X-CSRF-Token`) ;
+- en-têtes `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS en HTTPS ;
+- validation stricte des formulaires et du contrat JSON partagé avant tout import (un import invalide ne modifie pas la base).
 
 ## Base de données et migrations
 
-Le schéma est versionné avec Flask-Migrate (Alembic) :
+La base est gérée exclusivement par Alembic :
 
 ```bash
 flask --app app db upgrade
 ```
 
-La migration `bareme par matiere` ajoute la colonne `subject.scale` (valeur par défaut 20) et supprime l'ancien `coefficient`. Pour un déploiement existant, sauvegarder la base avant de lancer la migration.
+Révisions : `0001_baseline` → `32b40d7d1b36` (barème par matière) → `7a1c9e4d2b10` (suppression de la colonne calculée `student.average`). Les moyennes sont calculées à la volée depuis les notes.
 
-## Utilisation
+## Tests et lint
 
-1. Démarrer l'application :
-   ```bash
-   python app.py
-   ```
-2. Accéder à l'application dans votre navigateur : `http://localhost:5000`
+Depuis la racine du dépôt :
 
-## Structure du Projet
-
-```
-project/
-├── app.py              # Application principale
-├── requirements.txt    # Dépendances
-├── static/            # Fichiers statiques
-├── templates/         # Templates HTML
-└── instance/         # Base de données SQLite
+```bash
+apps/online/.venv/bin/python -m unittest discover -s tests/online -p 'test_*.py' -v
+/tmp/opencode/tools/node --test tests/offline/*.test.js   # ou `node --test` si Node est installé
+python3 scripts/lint.py
 ```
 
-## Sécurité
+Les tests online couvrent pages, CSRF, CRUD élèves/matières/notes, conversion de barème, moyennes pondérées, classement, exports Excel/PDF, API JSON (aller-retour, ancien format `coefficient`, import invalide sans effet de bord), authentification Basic, en-têtes de sécurité, contrat partagé et migration sans `average`.
 
-- Protection contre les injections SQL avec SQLAlchemy
-- Validation des données entrantes (formulaires et import JSON : notes comprises entre 0 et le barème de la matière, références et barèmes cohérents)
-- Gestion des erreurs et logging
-- Limite de taille des requêtes
+## API JSON
 
-## Validation
-
-- 47 contrôles automatisés (routes, page « À propos », calculs /10, conversions de barème, Excel, PDF, API JSON aller-retour et ancien format `coefficient`) exécutés avec le client de test Flask.
-- Migrations appliquées sur SQLite : `0001_baseline` puis `32b40d7d1b36` (ajout de `scale`, suppression de `coefficient`).
+- `GET /api/export`, `POST /api/import` (contrat `shared/schema/data.schema.json`)
+- `GET/POST /api/students`, `/api/subjects`, `/api/grades`
+- `GET /api/stats`

@@ -93,7 +93,7 @@ Date : 2026-11-30
 - `android:allowBackup="false"` et schéma Capacitor `https` (`server.androidScheme`) ajoutés pour la conformité Play.
 - `WRITE_EXTERNAL_STORAGE` ajouté avec `maxSdkVersion="28"` et demandé à l’exécution par `GdnFilesPlugin` uniquement sur Android 7–9 ; Android 10+ utilise MediaStore sans permission.
 - `bundletool validate` : code de sortie `0`. `bundletool build-apks --mode=universal` : APK universel généré puis vérifié avec `apksigner`.
-- Artefacts copiés dans `apps/android/release/` avec `checksums.sha256` ; procédure complète dans `docs/play-store.md` et politique de confidentialité dans `docs/privacy-policy.md`.
+- Artefacts copiés dans `apps/android/release/` avec `checksums.sha256` ; procédure complète dans `documentation/play-store.md` et politique de confidentialité dans `documentation/privacy-policy.md`.
 - Éléments de fiche Store générés : icône 512×512 et image de présentation 1024×500 dans `apps/android/store-listing/`. Les captures d’écran restent à prendre sur un appareil.
 - Aucune publication réelle effectuée : identifiants Play Console absents. Validation statique uniquement.
 

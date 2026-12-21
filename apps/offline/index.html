@@ -319,6 +319,15 @@
           <ul id="yearsList" class="list"></ul>
         </div>
       </div>
+      <div class="card backup-card">
+        <h3>Sauvegarde et restauration</h3>
+        <p class="card-text">Enregistrez toutes les données locales (élèves, classes, matières, notes et réglages) dans un fichier JSON, puis restaurez-les sur cet appareil ou sur un autre.</p>
+        <div class="stack-sm">
+          <button id="exportBackupBtn" class="btn btn-soft" type="button">Sauvegarder les données (.json)</button>
+          <button id="importBackupBtn" class="btn btn-soft" type="button">Restaurer une sauvegarde</button>
+          <input id="importBackupInput" type="file" accept="application/json,.json" hidden>
+        </div>
+      </div>
       <div class="privacy-note">
         <span aria-hidden="true">🔒</span>
         <p><strong>Vos données restent sur cet appareil.</strong> Aucun compte, aucun serveur, aucune télémétrie.</p>
@@ -342,6 +351,7 @@
             <li>Bobo-Dioulasso, Burkina Faso</li>
             <li><a href="mailto:coulibalyramiz@gmail.com">coulibalyramiz@gmail.com</a></li>
           </ul>
+          <p class="card-text about-version">Version de l’application : <strong id="appVersion">—</strong></p>
         </div>
       </div>
     </section>

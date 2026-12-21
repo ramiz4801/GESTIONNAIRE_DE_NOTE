@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Gestionnaire de Notes</string>
+    <string name="title_activity_main">Gestionnaire de Notes</string>
+    <string name="package_name">com.gdn.notes.offline</string>
+    <string name="custom_url_scheme">com.gdn.notes.offline</string>
+</resources>
