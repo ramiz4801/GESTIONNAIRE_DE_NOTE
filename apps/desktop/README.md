@@ -6,7 +6,7 @@ sont stockées dans IndexedDB, dans le profil de l'application.
 
 ## Fonctionnalités
 
-- les mêmes écrans et calculs que la version hors ligne courante (source `version.properties`, 1.5.2) :
+- les mêmes écrans et calculs que la version hors ligne courante (source `version.properties`, 1.5.3) :
   classes, années scolaires, fiches élèves, notes, statistiques et export Excel ;
 - fenêtre native Windows, menus Édition/Affichage, raccourcis copier-coller ;
 - export Excel enregistré automatiquement dans le dossier `Téléchargements` ;

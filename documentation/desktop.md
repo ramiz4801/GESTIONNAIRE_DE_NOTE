@@ -1,5 +1,5 @@
 > **Note** : cette page décrit la Release historique 1.3.0. Le code source bureau actuel
-> (`apps/desktop/`) utilise la version définie dans `version.properties` (1.5.2) et inclut
+> (`apps/desktop/`) utilise la version définie dans `version.properties` (1.5.3) et inclut
 > la sauvegarde/restauration JSON, les matières par classe et la saisie simplifiée des dates.
 > Les binaires ne sont plus versionnés dans Git : reconstruire avec les scripts
 > `apps/desktop/scripts/` ou `npm run dist:win`.

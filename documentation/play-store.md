@@ -2,7 +2,7 @@
 
 ## Artefacts
 
-Version **1.5.2** (`versionCode` 11), définie dans `version.properties`.
+Version **1.5.3** (`versionCode` 12), définie dans `version.properties`.
 
 Les binaires ne sont **plus Versionnés dans Git**. Ils sont produits par `.github/workflows/release.yml` à partir des sources `apps/android/` lors de la publication d’un tag `v*` :
 
