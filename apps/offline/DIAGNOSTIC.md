@@ -144,3 +144,17 @@ Date : 2026-11-30
 - SHA-256 APK universel : `c9858741650b3cbba26693a2b1e96b070f0e8f62a1180b6d1093a053401e5ed9`.
 - Publiée le 11 décembre 2026 : PWA `https://ramiz4801.github.io/GESTIONNAIRE_DE_NOTE/app/` et release `v1.5.1` avec l'APK universel.
 - Non testé sur appareil/émulateur dans cet environnement : validation statique et test des ressources embarquées uniquement.
+
+## Version 1.5.2 (21 décembre 2026)
+
+- **Demande de la directrice** : remplacer le sélecteur de date natif, peu pratique pour saisir une année de naissance, par une saisie au clavier comparable à celle du nom.
+- **Saisie de la date de naissance** : champ texte avec clavier numérique (`inputmode="numeric"`) au format `JJ/MM/AAAA` dans le formulaire d’ajout et la fiche de modification de l’élève. Insertion automatique des `/` pendant la frappe, acceptation de `1/2/2015`, `01022015`, `01-02-2015` ou d’un collage `2015-02-01`, conversion des chiffres arabes, validation de la date réelle (années bissextiles, mois, jours) et refus des dates futures ou antérieures à 1900. La date reste facultative et stockée en ISO `AAAA-MM-JJ` : aucune migration de base nécessaire.
+- **Tests** : 34 vérifications unitaires du formatage, de la conversion ISO et de la validation (dont 29/02/2016, 29/02/2017, année future, limite 1900) réussies, sur les sources et sur le `app.js` embarqué dans l’APK ; contrôle de syntaxe OK ; aucun `<input type="date">` restant.
+- Service Worker passé à `gdn-offline-v20` pour que les installations PWA existantes reçoivent la correction. La base reste en version 4.
+- Build Android 1.5.2 : `assembleRelease` et `bundleRelease` réussis avec `versionCode` 11 et `versionName` 1.5.2 ; APK universel généré par `bundletool` ; signature `gdn-upload` vérifiée (`apksigner`), `zipalign` et `aapt dump badging` conformes.
+- Les ressources web embarquées dans l’APK sont identiques à `docs/app` et au test des ressources embarquées.
+- SHA-256 AAB : `35b73318a38b32b90aa39a2a1c6f28ec61796080b826c8018cef1296600e90f1`.
+- SHA-256 APK release : `26840bf80b3b9d06d290d3bdcb3d19f67f4f6751385a41acd67ecd28ec3ff582`.
+- SHA-256 APK universel : `074b56dda78a8156d48221a7556e1b67a757785754422a422ccdd093cbd65647`.
+- Publiée le 21 décembre 2026 : PWA `https://ramiz4801.github.io/GESTIONNAIRE_DE_NOTE/app/` et release `v1.5.2` avec l’APK universel.
+- Non testé sur appareil/émulateur dans cet environnement : validation statique et test des ressources embarquées uniquement.

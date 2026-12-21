@@ -1,6 +1,6 @@
 # Artefacts Android signés
 
-**Version 1.5.1** (`versionCode` 10) — une matière par classe, et noms des élèves de sexe féminin en rouge dans l’export Excel.
+**Version 1.5.2** (`versionCode` 11) — saisie simplifiée de la date de naissance au format `JJ/MM/AAAA`, matières par classe et noms des élèves de sexe féminin en rouge dans l’export Excel.
 
 | Fichier | Description |
 | --- | --- |

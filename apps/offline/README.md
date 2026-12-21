@@ -7,7 +7,7 @@ Application installable, utilisable **sans réseau** après premier chargement.
 - Offline : Service Worker + cache des assets.
 - **Organisation par classe** : CP1 à CM2 par défaut, classes renommables, ajout et suppression possibles. Chaque élève est obligatoirement rattaché à une classe ; la liste, les notes, les statistiques et l’export se filtrent par classe.
 - **Années scolaires** : sélecteur d’année active, données d’élèves séparées par année, création et suppression d’années. Les classes sont communes à l’école ; chaque matière est rattachée à une classe.
-- **Fiche élève enrichie** : sexe, date de naissance et observations facultatifs, modifiables sans perdre les notes.
+- **Fiche élève enrichie** : sexe, date de naissance (saisie au clavier au format `JJ/MM/AAAA`, avec insertion automatique des `/` et validation de la date) et observations facultatifs, modifiables sans perdre les notes.
 - Tableau de bord moderne : moyenne de l’école ou de la classe filtrée, meilleur élève, élève à suivre, synthèse par classe et classement.
 - Page **À propos** : photo, nom, titre, ville et email du créateur (sans téléphone ni CV).
 - **Matières par classe** : chaque matière appartient à une seule classe et porte son propre nom, son barème (sur 10 ou sur 20), son coefficient et son arrondi. Pour utiliser le même intitulé dans plusieurs classes, on crée une matière distincte dans chaque classe : elle peut ainsi être notée sur 10 en CP1 et sur 20 en CM2. Le barème utilisé à la saisie est celui de la matière de la classe de l’élève.

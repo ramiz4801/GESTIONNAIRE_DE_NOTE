@@ -2,7 +2,7 @@
 
 ## Artefacts prêts
 
-Version **1.4.0** (`versionCode` 8).
+Version **1.5.2** (`versionCode` 11).
 
 | Fichier | Usage |
 | --- | --- |

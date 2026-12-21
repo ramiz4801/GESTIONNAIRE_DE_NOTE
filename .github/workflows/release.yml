@@ -39,14 +39,8 @@ jobs:
 
             ### Nouveautés
 
-            - **Noms des élèves de sexe féminin en rouge** dans les feuilles Notes et Résultats de l’export Excel.
-            - **Une matière par classe** : chaque matière porte son propre nom, barème sur 10 ou sur 20, coefficient, arrondi et prise en compte dans la moyenne.
-            - Le même intitulé peut exister dans plusieurs classes avec des barèmes différents.
-            - Changement de classe d’un élève sans perte de notes : rattachement aux matières de la classe d’arrivée et conversion si le barème diffère.
-            - Conversion proposée lors d’un changement de barème ; changement de classe refusé si la matière possède déjà des notes.
-            - Export Excel adapté : intitulés regroupés pour toute l’école, barème et coefficient appliqués selon la classe de chaque élève.
-            - Migration automatique des données existantes (IndexedDB v3 vers v4), sans perte.
-            - Organisation des élèves par classe et par année scolaire, fiche élève enrichie et export Excel.
+            - **Saisie simplifiée de la date de naissance** : champ au clavier au format `JJ/MM/AAAA` (comme le nom), avec insertion automatique des `/` et validation de la date (date réelle, années bissextiles, pas de date future).
+            - Cette version inclut toutes les fonctionnalités de la 1.5.1 : matières rattachées aux classes avec barème, coefficient et arrondi propres, noms des élèves de sexe féminin en rouge dans les feuilles `Notes` et `Résultats` de l’export Excel, et migration automatique des données (IndexedDB v3 vers v4).
 
             ### Installation
 
