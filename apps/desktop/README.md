@@ -7,7 +7,8 @@ sont stockées dans IndexedDB, dans le profil de l'application.
 ## Fonctionnalités
 
 - les mêmes écrans et calculs que la version hors ligne courante (source `version.properties`, 1.5.4) :
-  classes, années scolaires, fiches élèves, notes, statistiques et export Excel ;
+  assistant de configuration, classes, années scolaires, fiches élèves, notes, statistiques,
+  bulletins PDF et export Excel ;
 - fenêtre native Windows, menus Édition/Affichage, raccourcis copier-coller ;
 - export Excel enregistré automatiquement dans le dossier `Téléchargements` ;
 - données conservées entre les mises à jour, dans `%APPDATA%\Gestionnaire de Notes` ;
@@ -72,4 +73,5 @@ npm run dist:win
   raccourcis est personnalisée. electron-builder permet de lier l'icône à l'exécutable
   lors d'une build officielle signée.
 - La version bureau n'est pas publiée automatiquement par le workflow Android ; les
-  artefacts sont produits séparément.
+  artefacts sont produits séparément puis joints manuellement à la Release (version 1.5.4
+  publiée sur la Release `v1.5.4`).

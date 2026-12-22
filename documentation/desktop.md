@@ -1,37 +1,34 @@
-> **Note** : cette page décrit la Release historique 1.3.0. Le code source bureau actuel
-> (`apps/desktop/`) utilise la version définie dans `version.properties` (1.5.4) et inclut
-> la sauvegarde/restauration JSON, les matières par classe et la saisie simplifiée des dates.
-> Les binaires ne sont plus versionnés dans Git : reconstruire avec les scripts
-> `apps/desktop/scripts/` ou `npm run dist:win`.
-
 # Application de bureau Windows — Gestionnaire de Notes
 
-La version bureau reprend l'application hors ligne 1.3.0 dans une fenêtre native
+La version bureau reprend l'application hors ligne 1.5.4 dans une fenêtre native
 Windows (Electron). Elle fonctionne sans Internet et conserve les données localement.
+Elle inclut l'assistant de configuration, les matières par classe, les bulletins PDF,
+l'export Excel et la sauvegarde/restauration JSON. Les binaires ne sont pas versionnés
+dans Git : les reconstruire avec les scripts `apps/desktop/scripts/` ou `npm run dist:win`.
 
 ## Téléchargement
 
-Les fichiers sont joints à la [Release 1.3.0](https://github.com/ramiz4801/GESTIONNAIRE_DE_NOTE/releases/tag/v1.3.0) :
+Les fichiers sont joints à la [Release 1.5.4](https://github.com/ramiz4801/GESTIONNAIRE_DE_NOTE/releases/tag/v1.5.4) :
 
 | Fichier | Usage |
 | --- | --- |
-| `Gestionnaire-de-Notes-1.3.0-Setup.exe` | Installation classique : raccourcis Bureau et menu Démarrer, désinstalleur. |
-| `Gestionnaire-de-Notes-1.3.0-Windows-x64-portable.zip` | Version portable : décompresser puis lancer `Gestionnaire-de-Notes.exe`. |
+| `Gestionnaire-de-Notes-1.5.4-Setup.exe` | Installation classique : raccourcis Bureau et menu Démarrer, désinstalleur. |
+| `Gestionnaire-de-Notes-1.5.4-Windows-x64-portable.zip` | Version portable : décompresser puis lancer `Gestionnaire-de-Notes.exe`. |
 
-Configuration requise : Windows 10 ou 11 en 64 bits. Les deux fichiers font environ 158 Mo.
+Configuration requise : Windows 10 ou 11 en 64 bits. Les deux fichiers font environ 152 Mo.
 
 ### Empreintes SHA-256
 
 ```text
-c68528b51c8e46058fe3a37883f47f018497799478b15b91e2b049b7b9e69378  Gestionnaire-de-Notes-1.3.0-Setup.exe
-dd0e0721a3d469a34fcbce5b4ab0e6d0f1cc13d3e1e3e241b7612021f29b265a  Gestionnaire-de-Notes-1.3.0-Windows-x64-portable.zip
+c4f989c17bf80f9c4af89130168a8ac10cf29a65fe30f5f47694c881144a000d  Gestionnaire-de-Notes-1.5.4-Setup.exe
+920da48a66b198ac2fb849d0ca3a8a0a85e3dd15502aa84bb65588d4527acccc  Gestionnaire-de-Notes-1.5.4-Windows-x64-portable.zip
 ```
 
 ## Installation
 
 ### Installateur
 
-1. Télécharger `Gestionnaire-de-Notes-1.3.0-Setup.exe`.
+1. Télécharger `Gestionnaire-de-Notes-1.5.4-Setup.exe`.
 2. Double-cliquer et suivre l'assistant. L'installation se fait pour l'utilisateur
    courant, sans droit administrateur.
 3. L'application se lance depuis le raccourci créé.
