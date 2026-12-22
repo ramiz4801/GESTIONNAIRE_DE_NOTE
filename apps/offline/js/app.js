@@ -34,7 +34,14 @@ import {
 import { createStore } from './store.js';
 import * as views from './views.js';
 import { exportScopedResults, buildExportState } from './services/export-service.js';
+import { exportBulletinsPdf } from './services/bulletin-service.js';
 import { exportBackupFile, restoreBackupFile } from './services/backup-service.js';
+import {
+  openSetupWizard,
+  needsSetup,
+  isSetupDone,
+  markSetupDone,
+} from './setup.js';
 import {
   updateNetworkStatus,
   registerServiceWorker,
@@ -708,6 +715,17 @@ function bind() {
     );
   });
 
+  $('exportBulletinsBtn')?.addEventListener('click', () => {
+    const studentId = $('bulletinStudentSelect')?.value || null;
+    handleAction(
+      () => exportBulletinsPdf(store.state, { studentId }),
+      'Bulletins PDF générés.',
+      'la génération des bulletins',
+    );
+  });
+
+  $('setupWizardBtn')?.addEventListener('click', () => launchSetupWizard());
+
   $('exportBackupBtn')?.addEventListener('click', () => {
     handleAction(
       () => exportBackupFile(store.db, { version: appVersion }),
@@ -727,6 +745,7 @@ function bind() {
     if (!file) return;
     try {
       await restoreBackupFile(store.db, file);
+      markSetupDone();
       gradePage = 1;
       if ($('gradeSearch')) $('gradeSearch').value = '';
       await store.refresh();
@@ -762,6 +781,27 @@ async function displayVersion() {
   }
 }
 
+function launchSetupWizard() {
+  openSetupWizard({
+    store,
+    onFinished(summary) {
+      const parts = [];
+      if (summary.createdStudent) parts.push(`élève « ${summary.createdStudent} » ajouté`);
+      if (summary.createdSubjects) {
+        parts.push(`${summary.createdSubjects} matière${summary.createdSubjects > 1 ? 's' : ''} créée${summary.createdSubjects > 1 ? 's' : ''}`);
+      }
+      if (summary.createdClasses) {
+        parts.push(`${summary.createdClasses} classe${summary.createdClasses > 1 ? 's' : ''} ajoutée${summary.createdClasses > 1 ? 's' : ''}`);
+      }
+      msg(`Configuration terminée${parts.length ? ` : ${parts.join(', ')}` : ''}.`, 'ok');
+      activateTab(summary.createdStudent ? 'results' : 'students');
+    },
+    onSkipped() {
+      msg('Assistant de configuration fermé.', '');
+    },
+  });
+}
+
 (async function init() {
   try {
     await store.init();
@@ -770,6 +810,11 @@ async function displayVersion() {
     bind();
     setupTabs();
     render();
+    if (needsSetup(store.state)) {
+      launchSetupWizard();
+    } else if (!isSetupDone()) {
+      markSetupDone();
+    }
   } catch (error) {
     msg(`Impossible d’ouvrir le stockage local : ${error.message}`, 'err');
     return;

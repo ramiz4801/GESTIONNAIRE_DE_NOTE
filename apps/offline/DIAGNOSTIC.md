@@ -158,3 +158,14 @@ Date : 2026-11-30
 - SHA-256 APK universel : `074b56dda78a8156d48221a7556e1b67a757785754422a422ccdd093cbd65647`.
 - Publiée le 21 décembre 2026 : PWA `https://ramiz4801.github.io/GESTIONNAIRE_DE_NOTE/app/` et release `v1.5.2` avec l’APK universel.
 - Non testé sur appareil/émulateur dans cet environnement : validation statique et test des ressources embarquées uniquement.
+
+
+## Assistant, bulletins PDF et diagnostic UI (22 décembre 2026)
+
+- **Assistant de configuration** : modale en 3 étapes (année/classes, matières par défaut avec barème et coefficient, premier élève facultatif), validation des saisies, piège de focus et fermeture par Échap. Ouverture automatique uniquement si la base est vide et que l’assistant n’a jamais été vu (`localStorage: gdn-setup-complete`), relance manuelle depuis *Données*. Les classes contenant des élèves sont protégées et les matières existantes conservées.
+- **Bulletins PDF** : export par élève ou pour la sélection courante (classe, toute l’école), avec moyennes par matière, moyenne générale, rang, appréciation et observations. PDF A4 généré côté client avec police Helvetica intégrée et encodage WinAnsi ; pagination et pieds de page gérés.
+- **Diagnostic UI (Firefox headless, 320/390/1440 px)** :
+  - Défaut majeur corrigé : débordement horizontal sur mobile (largeur du document à 478 px pour un viewport de 390 px) causé par la largeur minimale des enfants de grille. Correction par `grid-template-columns: minmax(0, 1fr)` sur `.app-shell` et `.tab-panel`, et `min-width: 0` sur les conteneurs (`.tab-panel`, `.card`, `.table-card`, `.list`). Plus aucun débordement horizontal à 320, 390 et 1440 px.
+  - Défaut visuel corrigé : l’en-tête collant semi-transparent laissait apparaître le contenu défilé derrière le titre de l’application (texte fantôme). Fond rendu opaque (`#eef4f3`).
+  - Vérifications OK : étapes de l’assistant sur mobile et bureau, lignes de matières empilées sur mobile, tableaux larges défilant dans leur carte, aucun contrôle sans nom accessible, aucun ID dupliqué, aucune image sans `alt`.
+- **Tests** : `node --test tests/offline/*.test.js` (28 tests, dont `setup.test.js` et `bulletins.test.js`) et `python3 scripts/lint.py` réussis ; export PDF téléchargé depuis l’interface et contrôlé avec `pdfinfo`/`pdftotext`.

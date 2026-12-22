@@ -14,6 +14,8 @@ Application installable, utilisable **sans réseau** après premier chargement.
 - **Moyenne générale toujours sur 10** : chaque moyenne de matière est ramenée sur 10, multipliée par son coefficient, puis divisée par la somme des coefficients (plafond 10/10). Une matière hors moyenne est ignorée.
 - **Changement de classe** : les notes de l’élève sont rattachées aux matières correspondantes de la nouvelle classe (même intitulé) et converties si le barème diffère (ex. 15/20 devient 7,5/10). Une matière manquante est créée dans la classe d’arrivée pour ne perdre aucune note. L’opération est atomique (transaction IndexedDB multi-magasins).
 - **Sauvegarde et restauration JSON** : dans l’onglet *Données*, exporter toute la base locale dans un fichier JSON (élèves, classes, matières, notes, réglages, version) ou restaurer une sauvegarde après validation complète. Le format étend le contrat partagé `shared/schema/data.schema.json` ; une restauration invalide ne modifie rien.
+- **Assistant de première configuration** : ouvert automatiquement au premier lancement lorsqu’aucune donnée n’existe, puis relançable depuis l’onglet *Données*. Trois étapes : année scolaire et classes, matières par défaut (barème et coefficient), premier élève (facultatif). Les classes déjà peuplées sont protégées et les matières existantes sont conservées.
+- **Bulletins scolaires PDF** : génération par élève ou pour la sélection (classe, toute l’école) depuis l’onglet *Données*. Chaque bulletin A4 imprimable contient les moyennes par matière, la moyenne générale, le rang dans la classe, une appréciation et les observations. Le PDF est produit entièrement côté navigateur, sans dépendance externe (police Helvetica intégrée).
 - Export des résultats en **Excel** (`.xlsx`, classeur OOXML généré côté navigateur, compatible Excel/LibreOffice) avec 3 feuilles :
   - `Notes`, `Résultats`, `Configuration` ;
   - mise en forme alignée sur le modèle, noms des élèves de sexe féminin en rouge dans `Notes` et `Résultats`.
@@ -37,12 +39,14 @@ python3 scripts/sync_web.py
 ```
 
 ## Architecture JavaScript
-- `js/domain/` : logique pure (`birthdate.js`, `grades.js`, `school.js`), testée par `tests/offline/`.
+- `js/domain/` : logique pure (`birthdate.js`, `grades.js`, `school.js`, `setup.js`), testée par `tests/offline/`.
 - `js/subjects.js`, `js/exporters.js` : règles des matières et génération XLSX.
+- `js/bulletins.js` : calcul des bulletins et génération du PDF (A4, Helvetica intégrée, encodage WinAnsi).
+- `js/setup.js` : interface modale de l’assistant de configuration.
 - `js/db.js` : IndexedDB et migrations ; opérations multi-magasins atomiques.
 - `js/store.js` : état applicatif et abonnements.
 - `js/views.js` : rendu HTML des écrans.
-- `js/services/` : plateforme, export Excel, sauvegarde/restauration.
+- `js/services/` : plateforme, export Excel, sauvegarde/restauration, application de l’assistant, export PDF.
 - `js/backup.js` : validation et sérialisation des sauvegardes JSON.
 - `js/app.js` : point d’entrée et liaison des événements.
 

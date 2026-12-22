@@ -286,11 +286,32 @@
           <button id="exportExcelBtn" class="btn btn-primary" type="button">Exporter Excel (.xlsx)</button>
         </div>
         <div class="card">
+          <h3>Bulletins scolaires (PDF)</h3>
+          <p class="card-text">Générez un bulletin PDF par élève pour la sélection courante : moyennes par matière, moyenne générale, rang dans la classe, appréciation et observations.</p>
+          <div class="stack">
+            <label class="sr-only" for="bulletinStudentSelect">Élève ou sélection à imprimer</label>
+            <select id="bulletinStudentSelect"></select>
+            <button id="exportBulletinsBtn" class="btn btn-primary" type="button">Générer les bulletins (PDF)</button>
+          </div>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="card">
           <h3>Outils</h3>
-          <p class="card-text">Chargez un jeu de démonstration ou repartez de zéro. Les classes et les années scolaires sont conservées.</p>
+          <p class="card-text">Relancez l’assistant de configuration, chargez un jeu de démonstration ou repartez de zéro.</p>
           <div class="stack-sm">
+            <button id="setupWizardBtn" class="btn btn-soft" type="button">Relancer l’assistant de configuration</button>
             <button id="seedBtn" class="btn btn-soft" type="button">Charger la démonstration</button>
             <button id="resetBtn" class="btn btn-danger" type="button">Réinitialiser élèves, matières et notes</button>
+          </div>
+        </div>
+        <div class="card backup-card">
+          <h3>Sauvegarde et restauration</h3>
+          <p class="card-text">Enregistrez toutes les données locales (élèves, classes, matières, notes et réglages) dans un fichier JSON, puis restaurez-les sur cet appareil ou sur un autre.</p>
+          <div class="stack-sm">
+            <button id="exportBackupBtn" class="btn btn-soft" type="button">Sauvegarder les données (.json)</button>
+            <button id="importBackupBtn" class="btn btn-soft" type="button">Restaurer une sauvegarde</button>
+            <input id="importBackupInput" type="file" accept="application/json,.json" hidden>
           </div>
         </div>
       </div>
@@ -317,15 +338,6 @@
             <button class="btn btn-primary" type="submit">Créer</button>
           </form>
           <ul id="yearsList" class="list"></ul>
-        </div>
-      </div>
-      <div class="card backup-card">
-        <h3>Sauvegarde et restauration</h3>
-        <p class="card-text">Enregistrez toutes les données locales (élèves, classes, matières, notes et réglages) dans un fichier JSON, puis restaurez-les sur cet appareil ou sur un autre.</p>
-        <div class="stack-sm">
-          <button id="exportBackupBtn" class="btn btn-soft" type="button">Sauvegarder les données (.json)</button>
-          <button id="importBackupBtn" class="btn btn-soft" type="button">Restaurer une sauvegarde</button>
-          <input id="importBackupInput" type="file" accept="application/json,.json" hidden>
         </div>
       </div>
       <div class="privacy-note">
@@ -356,6 +368,29 @@
       </div>
     </section>
   </main>
+
+  <div id="setupWizard" class="wizard-backdrop" hidden>
+    <section class="wizard" role="dialog" aria-modal="true" aria-labelledby="wizardTitle" aria-describedby="wizardSubtitle">
+      <header class="wizard-head">
+        <div>
+          <p class="eyebrow">Assistant de configuration</p>
+          <h2 id="wizardTitle">Bienvenue dans Gestionnaire de Notes</h2>
+          <p id="wizardSubtitle" class="wizard-subtitle">Trois étapes rapides pour préparer votre école. Tout reste sur cet appareil.</p>
+        </div>
+        <button id="wizardCloseBtn" class="icon-btn wizard-close" type="button" aria-label="Passer la configuration" title="Passer">✕</button>
+      </header>
+      <ol id="wizardSteps" class="wizard-steps" aria-label="Étapes de configuration"></ol>
+      <div id="wizardBody" class="wizard-body"></div>
+      <p id="wizardError" class="wizard-error" role="alert" hidden></p>
+      <footer class="wizard-foot">
+        <button id="wizardSkipBtn" class="btn btn-ghost btn-sm" type="button">Passer</button>
+        <div class="wizard-nav">
+          <button id="wizardPrevBtn" class="btn btn-soft" type="button">Précédent</button>
+          <button id="wizardNextBtn" class="btn btn-primary" type="button">Suivant</button>
+        </div>
+      </footer>
+    </section>
+  </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 

@@ -25,12 +25,13 @@ Quatre déclinaisons du même produit à partir d'une base commune :
 - La sauvegarde/restauration JSON hors ligne (onglet Données) utilise le même format, avec validation complète.
 
 ## Application offline (`apps/offline`)
-- `js/domain/` : logique pure testée (`birthdate.js`, `grades.js`, `school.js`).
+- `js/domain/` : logique pure testée (`birthdate.js`, `grades.js`, `school.js`, `setup.js`).
 - `js/subjects.js`, `js/exporters.js` : règles des matières et génération XLSX.
+- `js/bulletins.js`, `js/setup.js` : génération des bulletins PDF et assistant de configuration.
 - `js/db.js` : IndexedDB v4, migrations, opérations multi-magasins atomiques (changement de classe, restauration).
 - `js/store.js` : état applicatif et abonnements.
 - `js/views.js` : rendu HTML sans accès direct au stockage.
-- `js/backup.js` et `js/services/` : validation/sérialisation des sauvegardes, export Excel, plateforme.
+- `js/backup.js` et `js/services/` : validation/sérialisation des sauvegardes, export Excel/PDF, application de l'assistant, plateforme.
 - `js/app.js` : point d'entrée et événements.
 - Tests : `tests/offline/*.test.js` avec `node --test`.
 

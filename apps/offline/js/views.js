@@ -479,6 +479,27 @@ function renderYears(state) {
   }).join('');
 }
 
+function renderBulletinOptions(state) {
+  const select = $('bulletinStudentSelect');
+  if (!select) return;
+  const scoped = scopedStudentsOf(state)
+    .slice()
+    .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  const previous = select.value;
+  const options = [
+    `<option value="">Toute la sélection (${scoped.length} élève${scoped.length > 1 ? 's' : ''})</option>`,
+    ...scoped.map((student) => (
+      `<option value="${student.id}">${esc(student.name)} — ${esc(classNameOf(student, state))}</option>`
+    )),
+  ];
+  select.innerHTML = options.join('');
+  if (scoped.some((student) => String(student.id) === previous)) {
+    select.value = previous;
+  }
+  const button = $('exportBulletinsBtn');
+  if (button) button.disabled = !scoped.length;
+}
+
 function renderActivePanel(state, activeTab, yearStudents, yearStats, scopedStats, gradePage) {
   switch (activeTab) {
     case 'students':
@@ -493,6 +514,7 @@ function renderActivePanel(state, activeTab, yearStudents, yearStats, scopedStat
     case 'data':
       renderClasses(state);
       renderYears(state);
+      renderBulletinOptions(state);
       break;
     case 'about':
       break;
