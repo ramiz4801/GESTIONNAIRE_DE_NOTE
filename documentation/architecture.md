@@ -52,5 +52,5 @@ Quatre déclinaisons du même produit à partir d'une base commune :
 - `.editorconfig` : conventions d'indentation/fins de ligne.
 
 ## Limites connues
-- La version bureau Windows publiée reste historiquement 1.3.0 ; les sources actuelles (`apps/desktop`) suivent `version.properties` (1.5.3) et se reconstruisent localement.
+- La version bureau Windows publiée reste historiquement 1.3.0 ; les sources actuelles (`apps/desktop`) suivent `version.properties` (1.5.4) et se reconstruisent localement.
 - La publication GitHub Pages par workflow nécessite que la source Pages du dépôt soit réglée sur « GitHub Actions » ; la publication Play Store reste manuelle (identifiants Play Console hors dépôt).

@@ -4,22 +4,20 @@
 
 - **Page de téléchargement** : <https://ramiz4801.github.io/GESTIONNAIRE_DE_NOTE/>
 - **Lien direct stable** : <https://github.com/ramiz4801/GESTIONNAIRE_DE_NOTE/releases/latest/download/Gestionnaire-de-Notes.apk>
-- **Version actuelle** : définie par `version.properties` (`versionName=1.5.3`, `versionCode=12`), Android 7.0 (API 24) ou supérieur, environ 3,5 Mo.
+- **Version actuelle** : définie par `version.properties` (`versionName=1.5.4`, `versionCode=13`), Android 7.0 (API 24) ou supérieur, environ 3,5 Mo.
 - **Aucun APK/AAB n’est versionné dans Git** : le binaire est construit depuis les sources `apps/android/` par le workflow `.github/workflows/release.yml` à chaque tag `v*`.
 
-Empreinte SHA-256 de la version 1.5.3 publiée (reportée dans `version.properties`) :
+Empreinte SHA-256 de la version 1.5.4 publiée (reportée dans `version.properties`) :
 
 ```text
-e445b587ba80878b7f8bd4fdbf92e6ad2faea09249cb7ea8e05bffe2e91afa6a
+0000000000000000000000000000000000000000000000000000000000000000
 ```
 
-## Nouveautés de la version 1.5.3
+## Nouveautés de la version 1.5.4
 
-- **Sauvegarde et restauration JSON** complètes de la base locale (élèves, classes, matières, notes, réglages) depuis l’onglet *Données*, avec validation du format avant restauration : une sauvegarde invalide ne modifie rien.
-- **Matières par classe** : barème `/10` ou `/20`, coefficient, arrondi et prise en compte dans la moyenne propres à chaque matière ; moyenne générale toujours ramenée sur 10.
-- **Changement de classe sans perte de notes** : conversion automatique des barèmes et création de la matière manquante dans la classe d’arrivée (opération IndexedDB atomique).
-- **Saisie simplifiée de la date de naissance** (`JJ/MM/AAAA`) et noms des élèves de sexe féminin en rouge dans l’export Excel.
-- **Application fiabilisée** : logique métier isolée et testée, builds reproductibles pilotés par `version.properties`, tests automatisés et intégration continue.
+- **Assistant de première configuration** en 3 étapes (année scolaire et classes, matières par défaut avec barème et coefficient, premier élève facultatif), relançable depuis l’onglet *Données*. Les classes déjà peuplées sont protégées.
+- **Bulletins scolaires PDF** : export par élève ou pour la classe / toute l’école depuis l’onglet *Données*, avec moyennes par matière, moyenne générale, rang, appréciation et observations. PDF A4 imprimable généré côté navigateur, sans dépendance externe.
+- **Interface mobile corrigée** : suppression du débordement horizontal sur petits écrans et de la transparence de l’en-tête collant qui laissait apparaître le contenu défilé.
 
 ## Principe
 
@@ -58,8 +56,8 @@ Sans `keystore.properties`, Gradle produit un APK non signé, à ne pas diffuser
 4. Créer et pousser un tag correspondant exactement à `versionName` :
 
    ```bash
-   git tag -a v1.5.3 -m "Gestionnaire de Notes 1.5.3"
-   git push origin v1.5.3
+   git tag -a v1.5.4 -m "Gestionnaire de Notes 1.5.4"
+   git push origin v1.5.4
    ```
 
 5. Le workflow `.github/workflows/release.yml` vérifie la cohérence du tag, génère les assets (`scripts/sync_web.py`), construit `assembleRelease` et `bundleRelease` avec les secrets de signature, renomme l’APK en `Gestionnaire-de-Notes.apk` et attache l’APK, l’AAB et les empreintes SHA-256 à la Release GitHub.

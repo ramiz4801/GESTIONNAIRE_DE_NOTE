@@ -1,6 +1,6 @@
 {
   "name": "gestionnaire-notes-android",
-  "version": "1.5.3",
+  "version": "1.5.4",
   "private": true,
   "description": "APK hors ligne du Gestionnaire de Notes",
   "devDependencies": {

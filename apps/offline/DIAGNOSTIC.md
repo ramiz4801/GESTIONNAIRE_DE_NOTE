@@ -160,7 +160,7 @@ Date : 2026-11-30
 - Non testé sur appareil/émulateur dans cet environnement : validation statique et test des ressources embarquées uniquement.
 
 
-## Assistant, bulletins PDF et diagnostic UI (22 décembre 2026)
+## Version 1.5.4 (22 décembre 2026)
 
 - **Assistant de configuration** : modale en 3 étapes (année/classes, matières par défaut avec barème et coefficient, premier élève facultatif), validation des saisies, piège de focus et fermeture par Échap. Ouverture automatique uniquement si la base est vide et que l’assistant n’a jamais été vu (`localStorage: gdn-setup-complete`), relance manuelle depuis *Données*. Les classes contenant des élèves sont protégées et les matières existantes conservées.
 - **Bulletins PDF** : export par élève ou pour la sélection courante (classe, toute l’école), avec moyennes par matière, moyenne générale, rang, appréciation et observations. PDF A4 généré côté client avec police Helvetica intégrée et encodage WinAnsi ; pagination et pieds de page gérés.
