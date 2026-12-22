@@ -169,3 +169,4 @@ Date : 2026-11-30
   - Défaut visuel corrigé : l’en-tête collant semi-transparent laissait apparaître le contenu défilé derrière le titre de l’application (texte fantôme). Fond rendu opaque (`#eef4f3`).
   - Vérifications OK : étapes de l’assistant sur mobile et bureau, lignes de matières empilées sur mobile, tableaux larges défilant dans leur carte, aucun contrôle sans nom accessible, aucun ID dupliqué, aucune image sans `alt`.
 - **Tests** : `node --test tests/offline/*.test.js` (28 tests, dont `setup.test.js` et `bulletins.test.js`) et `python3 scripts/lint.py` réussis ; export PDF téléchargé depuis l’interface et contrôlé avec `pdfinfo`/`pdftotext`.
+- Publication du 22 décembre 2026 : tag et release `v1.5.4` (`versionCode` 13), workflow release réussi, APK/AAB signés et empreintes SHA-256 publiées. SHA-256 APK : `ad146338148de72b9a02f32d22da98f26f6a58ff191416c749670ae70f40bd22` ; SHA-256 AAB : `cb52237841a9521feb38799c0c0b786dc2c320ef643cb09784037e675eab5faf`.

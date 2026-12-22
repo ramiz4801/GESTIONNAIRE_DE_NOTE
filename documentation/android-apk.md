@@ -10,7 +10,7 @@
 Empreinte SHA-256 de la version 1.5.4 publiée (reportée dans `version.properties`) :
 
 ```text
-0000000000000000000000000000000000000000000000000000000000000000
+ad146338148de72b9a02f32d22da98f26f6a58ff191416c749670ae70f40bd22
 ```
 
 ## Nouveautés de la version 1.5.4
