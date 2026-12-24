@@ -64,6 +64,9 @@ const $ = (id) => document.getElementById(id);
 function render() {
   if (!appReady) return;
   gradePage = views.render(store.state, activeTab, gradePage);
+  document.querySelectorAll('.list.list-open').forEach((list) => {
+    if (!list.querySelector('details[open]')) list.classList.remove('list-open');
+  });
 }
 
 store.subscribe(() => {
@@ -277,6 +280,24 @@ async function seed() {
 }
 
 function bind() {
+  document.addEventListener('toggle', (event) => {
+    const details = event.target;
+    if (!details || typeof details.matches !== 'function' || !details.matches('details.list-edit')) return;
+    const list = details.closest('.list');
+    if (list) {
+      const hasOpen = [...list.querySelectorAll('details.list-edit')].some((item) => item.open);
+      list.classList.toggle('list-open', hasOpen);
+    }
+    if (details.open) {
+      const form = details.querySelector('.edit-form');
+      if (form) {
+        requestAnimationFrame(() => {
+          form.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        });
+      }
+    }
+  }, true);
+
   document.addEventListener('input', (event) => {
     const input = event.target;
     if (!(input instanceof HTMLInputElement) || !input.matches('input[data-birthdate]')) return;

@@ -514,6 +514,9 @@ input:focus, select:focus, textarea:focus {
 .active-badge { color: #047857; background: #d1fae5; }
 
 .list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; max-height: 300px; overflow: auto; }
+/* Un formulaire d'édition déplié ne doit pas être rogné par la hauteur de la liste. */
+.list:has(details[open]),
+.list.list-open { max-height: none; overflow: visible; }
 .list li {
   display: flex;
   align-items: center;
@@ -541,9 +544,7 @@ input:focus, select:focus, textarea:focus {
 .list-main {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .list-sub {
   display: block;
@@ -559,6 +560,8 @@ input:focus, select:focus, textarea:focus {
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 10px;
+  scroll-margin-top: 90px;
+  scroll-margin-bottom: 100px;
 }
 .edit-form input[name="name"] { flex: 1 1 160px; min-width: 0; }
 .edit-form input[type="number"] { flex: 1 1 110px; min-width: 0; }

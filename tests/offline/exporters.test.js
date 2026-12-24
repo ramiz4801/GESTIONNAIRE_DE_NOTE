@@ -26,6 +26,19 @@ function exportState() {
   };
 }
 
+test('buildResultsWorkbook élargit la colonne Noms & Prénoms pour un nom long', async () => {
+  const state = exportState();
+  const longName = 'Kouassi-Bamba Adjoua Marie-Antoinette Sylvie';
+  state.students[0].name = longName;
+  const blob = buildResultsWorkbook(state, compute(state, state.students));
+  const text = Buffer.from(await blob.arrayBuffer()).toString('utf8');
+  const widths = [...text.matchAll(/<col min="2" max="2" width="([0-9.]+)"/g)]
+    .map((match) => Number(match[1]));
+  assert.equal(widths.length, 3, 'les colonnes des trois feuilles doivent être trouvées');
+  const wide = widths.filter((width) => width >= longName.length + 4);
+  assert.equal(wide.length, 2, 'les feuilles Notes et Résultats doivent élargir la colonne des noms');
+});
+
 test('buildResultsWorkbook produit un classeur XLSX avec les 3 feuilles et les données', async () => {
   const state = exportState();
   const blob = buildResultsWorkbook(state, compute(state, state.students));

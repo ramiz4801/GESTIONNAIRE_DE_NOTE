@@ -530,6 +530,15 @@ function scopeTitle(state) {
 
 const TARGET_SCALE = 10;
 
+function nameColumnWidth(state) {
+  const longest = (state.students || []).reduce(
+    (max, student) => Math.max(max, String(student.name || '').length),
+    0,
+  );
+  // Laisse assez de place pour afficher les noms et prénoms complets dans Excel.
+  return Math.max(29, Math.min(105, longest + 4));
+}
+
 function buildNotesSheet(state, stats, ranks) {
   const columns = exportColumns(state);
   const n = columns.length;
@@ -586,7 +595,7 @@ function buildNotesSheet(state, stats, ranks) {
 
   return makeSheet('Notes', rows, {
     cols: Math.max(totalCols, noteIndex + 2),
-    widths: [6, 29, 14, 13, 8, ...columns.map(() => 11), 10, 10, 8, 23, 3, 38, 12],
+    widths: [6, nameColumnWidth(state), 14, 13, 8, ...columns.map(() => 11), 10, 10, 8, 23, 3, 38, 12],
     heights: { 1: 30 },
     freeze: { x: 3, y: 2 },
     tabColor: 49,
@@ -645,7 +654,7 @@ function buildResultsSheet(state, stats, ranks) {
 
   return makeSheet('Résultats', rows, {
     cols: totalCols,
-    widths: [6, 29, 14, 14, 8, ...columns.map(() => 11), 10, 10, 8, 23],
+    widths: [6, nameColumnWidth(state), 14, 14, 8, ...columns.map(() => 11), 10, 10, 8, 23],
     heights: { 1: 38, 2: 20, 4: 18, 7: 30 },
     freeze: { x: 5, y: 6 },
     tabColor: 50,

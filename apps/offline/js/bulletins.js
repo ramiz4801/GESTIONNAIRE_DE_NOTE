@@ -338,39 +338,65 @@ function drawPageHeader(canvas, bulletin, { continuation = false } = {}) {
 
 function drawStudentCard(canvas, bulletin) {
   const y = 94;
-  const height = 66;
+  const rightX = PAGE_W - MARGIN - 190;
+  const nameLeft = MARGIN + 18;
+  const nameWidth = rightX - nameLeft - 12;
+  const studentName = String(bulletin.studentName || '');
+
+  let nameSize = 15;
+  let nameLines = wrapText(studentName, nameWidth, nameSize, true);
+  if (nameLines.length > 1) {
+    // Un nom long est réparti sur plusieurs lignes plutôt que tronqué :
+    // les prénoms placés en fin de chaîne restent ainsi lisibles.
+    for (const candidateSize of [13, 11.5, 10, 9]) {
+      const candidateLines = wrapText(studentName, nameWidth, candidateSize, true);
+      nameSize = candidateSize;
+      nameLines = candidateLines;
+      if (candidateLines.length <= 3) break;
+    }
+  }
+
+  const nameFirstBaseline = nameLines.length === 1 ? y + 26 : y + 21;
+  const lineHeight = nameSize + 2.5;
+  const detailsBaseline = nameLines.length === 1
+    ? y + 48
+    : nameFirstBaseline + (nameLines.length - 1) * lineHeight + 18;
+  const height = Math.max(66, detailsBaseline - y + 17);
+
   canvas.rect(MARGIN, y, CONTENT_W, height, { fill: COLORS.soft, stroke: COLORS.border });
   canvas.rect(MARGIN, y, 5, height, { fill: COLORS.primary });
-  canvas.text(bulletin.studentName, MARGIN + 18, y + 26, {
-    size: 15,
-    bold: true,
-    color: COLORS.ink,
-    maxWidth: CONTENT_W - 210,
+  nameLines.forEach((line, index) => {
+    canvas.text(line, nameLeft, nameFirstBaseline + index * lineHeight, {
+      size: nameSize,
+      bold: true,
+      color: COLORS.ink,
+    });
   });
+
   const details = [
     `Classe : ${bulletin.className}`,
     bulletin.birthdate ? `Né(e) le ${bulletin.birthdate}` : '',
     bulletin.sex || '',
   ].filter(Boolean).join(' · ');
-  canvas.text(details, MARGIN + 18, y + 48, {
+  canvas.text(details, nameLeft, detailsBaseline, {
     size: 9.5,
     color: COLORS.muted,
-    maxWidth: CONTENT_W - 205,
+    maxWidth: nameWidth,
   });
 
-  const rightX = PAGE_W - MARGIN - 190;
+  const middle = y + height / 2;
   canvas.line(rightX, y + 12, rightX, y + height - 12, COLORS.border, 0.8);
-  canvas.text('Moyenne /10', rightX + 12, y + 22, {
+  canvas.text('Moyenne /10', rightX + 12, middle - 11, {
     size: 7.5,
     bold: true,
     color: COLORS.muted,
   });
-  canvas.text(formatFr(bulletin.average), rightX + 12, y + 46, {
+  canvas.text(formatFr(bulletin.average), rightX + 12, middle + 13, {
     size: 16,
     bold: true,
     color: COLORS.primaryDark,
   });
-  canvas.text('Rang', rightX + 108, y + 22, {
+  canvas.text('Rang', rightX + 108, middle - 11, {
     size: 7.5,
     bold: true,
     color: COLORS.muted,
@@ -378,9 +404,10 @@ function drawStudentCard(canvas, bulletin) {
   canvas.text(
     bulletin.rank != null ? `${bulletin.rank} / ${bulletin.classSize}` : '—',
     rightX + 108,
-    y + 46,
+    middle + 13,
     { size: 16, bold: true, color: COLORS.primaryDark },
   );
+  return y + height;
 }
 
 function drawTableHeader(canvas, y) {
@@ -422,14 +449,18 @@ function drawTableHeader(canvas, y) {
 function drawContinuationPage(canvas, bulletin, { table = false } = {}) {
   canvas.newPage();
   drawPageHeader(canvas, bulletin, { continuation: true });
-  canvas.text(`${bulletin.studentName} · ${bulletin.className}`, MARGIN, 108, {
-    size: 10.5,
-    bold: true,
-    color: COLORS.ink,
-    maxWidth: CONTENT_W,
+  const title = `${bulletin.studentName} · ${bulletin.className}`;
+  const titleLines = wrapText(title, CONTENT_W, 10.5, true);
+  titleLines.forEach((line, index) => {
+    canvas.text(line, MARGIN, 108 + index * 13, {
+      size: 10.5,
+      bold: true,
+      color: COLORS.ink,
+    });
   });
-  if (!table) return 132;
-  return drawTableHeader(canvas, 122);
+  const nextY = 122 + (titleLines.length - 1) * 13;
+  if (!table) return nextY + 10;
+  return drawTableHeader(canvas, nextY);
 }
 
 function drawSignatureBlock(canvas, y) {
@@ -447,8 +478,8 @@ function drawSignatureBlock(canvas, y) {
 
 function drawBulletin(canvas, bulletin) {
   drawPageHeader(canvas, bulletin);
-  drawStudentCard(canvas, bulletin);
-  let y = drawTableHeader(canvas, 178);
+  const cardBottom = drawStudentCard(canvas, bulletin);
+  let y = drawTableHeader(canvas, cardBottom + 18);
 
   const subjectColumnRight = MARGIN + 240;
   const scaleCenter = MARGIN + 270;

@@ -165,6 +165,45 @@ test('buildBulletinsPdf reporte les longues observations sur une page de suite',
   assert.ok(text.includes('OBSERVATIONS \\(suite\\)'));
 });
 
+test('buildBulletinsPdf conserve les noms longs sans troncature', () => {
+  const state = sampleState();
+  state.students = [
+    {
+      id: 1,
+      name: 'Kouassi-Bamba Adjoua Marie-Antoinette Sylvie',
+      class_id: 1,
+      school_year: '2026-2027',
+      sex: 'F',
+      birthdate: '2018-03-12',
+      notes: '',
+    },
+  ];
+  state.grades = [{ id: 1, student_id: 1, subject_id: 10, value: 8 }];
+  const bytes = buildBulletinsPdfBytes(state, { now: NOW });
+  const text = Buffer.from(bytes).toString('latin1');
+  // Le nom est réparti sur plusieurs lignes au lieu d'être coupé par une ellipse.
+  assert.ok(!text.includes('\\205'), 'le nom ne doit pas être tronqué avec une ellipse');
+  for (const part of ['Kouassi-Bamba', 'Adjoua', 'Marie-Antoinette', 'Sylvie']) {
+    assert.ok(text.includes(part), `partie du nom absente du PDF : ${part}`);
+  }
+
+  // Le nom complet reste également lisible dans l'en-tête des pages de suite.
+  state.subjects = Array.from({ length: 30 }, (_, index) => ({
+    id: 100 + index,
+    class_id: 1,
+    name: `Matière ${index + 1}`,
+    scale: 10,
+    coefficient: 1,
+    counts: true,
+    rounding: 0,
+  }));
+  const multi = buildBulletinsPdfBytes(state, { now: NOW });
+  const multiText = Buffer.from(multi).toString('latin1');
+  assert.ok(Number(/\/Count (\d+)/.exec(multiText)[1]) >= 2, 'le bulletin long doit être paginé');
+  assert.ok(!multiText.includes('\\205'), 'le nom ne doit pas être tronqué sur les pages de suite');
+  assert.ok((multiText.match(/Sylvie/g) || []).length >= 2, 'nom complet absent d’une page de suite');
+});
+
 test('buildBulletinsPdf refuse une sélection vide', () => {
   const state = sampleState();
   state.classFilter = '1';
