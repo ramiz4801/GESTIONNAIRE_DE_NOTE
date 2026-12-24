@@ -5,8 +5,12 @@
   "description": "Gestionnaire de Notes — PWA hors ligne, Android et bureau",
   "scripts": {
     "test": "node --test tests/offline/*.test.js",
+    "test:e2e": "playwright test",
     "sync": "python3 scripts/sync_web.py",
     "check": "python3 scripts/sync_web.py --check",
     "lint": "python3 scripts/lint.py"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
   }
 }

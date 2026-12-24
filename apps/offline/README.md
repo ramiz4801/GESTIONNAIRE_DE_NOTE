@@ -50,9 +50,27 @@ python3 scripts/sync_web.py
 - `js/backup.js` : validation et sérialisation des sauvegardes JSON.
 - `js/app.js` : point d’entrée, gestion d’erreurs des événements et écran de reprise si IndexedDB ne peut pas s’ouvrir au démarrage.
 
+## Tests
+
+Tests unitaires et d’intégration (logique, vues, IndexedDB simulée) :
+
+```bash
+node --test tests/offline/*.test.js
+```
+
+Tests de bout en bout dans un vrai Chromium avec Playwright (assistant de configuration, changement de classe, reprise après erreur de stockage et persistance, synchronisation multi-onglets) :
+
+```bash
+npm ci
+npx playwright install chromium
+npm run test:e2e
+```
+
+Playwright démarre automatiquement un serveur statique local sur `apps/offline` ; `playwright.config.js` utilise Chromium en mode headless et bloque les Service Workers pour garantir des tests isolés.
+
 ## Statut et contrat partagé (Option A)
 - `apps/offline` est la **source de vérité fonctionnelle** (web, Android, bureau).
-- `apps/online` est **legacy / gelée fonctionnellement** ; le durcissement sécurité (Lot 2) est livré (authentification obligatoire, écoute locale par défaut, secret obligatoire, CSP stricte, CSRF API).
+- `apps/online` est **legacy / gelée fonctionnellement** ; le durcissement sécurité (Lot 2) est livré (authentification obligatoire, écoute locale par défaut, secret obligatoire, CSP stricte, CSRF API) ainsi que l’exploitation (Lot 4 : journaux JSON, limitation des tentatives, sauvegardes SQLite).
 - Le contrat partagé `shared/schema/data.schema.json` couvre le socle `students` / `subjects` / `grades`. Importer une sauvegarde offline dans online perd classes, années, métadonnées et réglages (détail dans `documentation/architecture.md` et `apps/online/README.md`).
 
 ## Android et bureau (hors dépôt pour les binaires)

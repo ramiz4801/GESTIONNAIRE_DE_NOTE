@@ -4,8 +4,9 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timezone
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, current_app, jsonify, request
 
+from ..backups import create_database_backup
 from ..extensions import db
 from ..models import Grade, Student, Subject
 from ..security import validate_csrf
@@ -165,6 +166,8 @@ def import_data():
         )
     try:
         students, subjects, grades = _semantic_import(payload["data"])
+        if current_app.config.get("BACKUP_BEFORE_IMPORT", True):
+            create_database_backup(reason="pre-import")
         _apply_import(students, subjects, grades)
         return jsonify({"status": "ok"})
     except (ValueError, KeyError, TypeError) as exc:

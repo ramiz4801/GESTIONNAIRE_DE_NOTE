@@ -38,6 +38,9 @@ class OnlineTestCase(unittest.TestCase):
                 "AUTH_PASSWORD": "",
                 "AUTH_ALLOW_ANONYMOUS": True,
                 "HOST": "127.0.0.1",
+                "LOG_LEVEL": "WARNING",
+                "BACKUP_DIR": str(Path(cls._tmp.name) / "backups"),
+                "BACKUP_BEFORE_IMPORT": False,
             }
         )
         with cls.app.app_context():

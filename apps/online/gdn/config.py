@@ -34,6 +34,19 @@ def _env_bool(name: str, default: bool = False) -> bool:
     return raw.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _env_int(name: str, default: int, minimum: int = 0) -> int:
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        value = int(raw.strip())
+    except ValueError as exc:
+        raise RuntimeError(f"{name} doit être un entier (valeur reçue : {raw!r}).") from exc
+    if value < minimum:
+        raise RuntimeError(f"{name} doit être supérieur ou égal à {minimum}.")
+    return value
+
+
 def is_loopback_host(host: str) -> bool:
     return str(host or "").strip().lower() in LOOPBACK_HOSTS
 
@@ -74,3 +87,18 @@ class Config:
 
     # En-têtes de sécurité.
     SECURITY_HEADERS = True
+
+    # Journalisation structurée (JSON) : stderr par défaut, fichier rotatif en option.
+    LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").upper()
+    LOG_FILE = os.environ.get("LOG_FILE", "")
+    LOG_MAX_BYTES = _env_int("LOG_MAX_BYTES", 5 * 1024 * 1024, minimum=1024)
+    LOG_BACKUP_COUNT = _env_int("LOG_BACKUP_COUNT", 5, minimum=1)
+
+    # Limitation des tentatives d'authentification échouées (par IP, par processus).
+    AUTH_RATE_LIMIT_MAX = _env_int("GDN_AUTH_RATE_LIMIT_MAX", 5, minimum=0)
+    AUTH_RATE_LIMIT_WINDOW = _env_int("GDN_AUTH_RATE_LIMIT_WINDOW", 60, minimum=1)
+
+    # Sauvegardes SQLite (avant import destructif et via `flask backup-db`).
+    BACKUP_DIR = os.environ.get("BACKUP_DIR", "")
+    BACKUP_KEEP = _env_int("BACKUP_KEEP", 7, minimum=1)
+    BACKUP_BEFORE_IMPORT = _env_bool("BACKUP_BEFORE_IMPORT", True)

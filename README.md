@@ -3,7 +3,7 @@
 Ce dépôt contient deux approches du même projet, avec un contrat de données partagé :
 
 - `apps/offline/` : version PWA installable, utilisable hors ligne (**source de vérité fonctionnelle** pour web, Android et bureau)
-- `apps/online/` : version web Flask (réseau, mono-utilisateur), **legacy / gelée fonctionnellement (Option A)** — durcissement sécurité Lot 2 livré (authentification par défaut, bind local, secret obligatoire, CSP stricte, CSRF API)
+- `apps/online/` : version web Flask (réseau, mono-utilisateur), **legacy / gelée fonctionnellement (Option A)** — durcissement sécurité Lot 2 livré (authentification par défaut, bind local, secret obligatoire, CSP stricte, CSRF API) et exploitation Lot 4 livrée (journaux JSON corrélés, limitation des tentatives, sauvegardes SQLite)
 - `apps/android/` : projet Capacitor/Android qui embarque la PWA (sources et wrapper Gradle)
 - `apps/desktop/` : projet Electron Windows qui embarque la PWA
 - `shared/schema/data.schema.json` : contrat JSON partagé (socle `students` / `subjects` / `grades`) pour l’export/import et la sauvegarde/restauration ; `classes` et `settings` sont une extension hors ligne, ignorée par l’import online (pertes documentées dans `apps/online/README.md`)
@@ -25,8 +25,13 @@ Sont générés (et ignorés par Git) : `apps/offline/version.json`, `apps/offli
 ## Tests et lint
 
 ```bash
-# Tests de la logique hors ligne (Node 22+)
+# Tests de la logique et des vues hors ligne (Node 22+)
 node --test tests/offline/*.test.js
+
+# Tests E2E hors ligne dans un vrai Chromium (Playwright)
+npm ci
+npx playwright install chromium
+npm run test:e2e
 
 # Tests de l'application Flask online (dans son environnement virtuel)
 cd apps/online
@@ -36,7 +41,9 @@ cd apps/online
 python3 scripts/lint.py
 ```
 
-Les workflows GitHub Actions `.github/workflows/ci.yml` (tests, lint), `release.yml` (contrôles qualité complets + build Android depuis les sources sur tag `v*`) et `pages.yml` (publication du site `docs/` généré) automatisent ces contrôles. `scripts/check_version.py` vérifie `versionName`/`versionCode`/`apkSha256` et la cohérence de version entre tags.
+Les tests E2E Playwright (`tests/e2e/offline.spec.js`) couvrent l’assistant de première configuration, le changement de classe avec conservation des notes, la reprise après échec d’ouverture du stockage et la persistance au rechargement, ainsi que la synchronisation entre deux onglets. Le serveur statique local est démarré automatiquement par Playwright.
+
+Les workflows GitHub Actions `.github/workflows/ci.yml` (tests offline, tests E2E Playwright, tests online, lint), `release.yml` (contrôles qualité complets + build Android depuis les sources sur tag `v*`) et `pages.yml` (publication du site `docs/` généré) automatisent ces contrôles. `scripts/check_version.py` vérifie `versionName`/`versionCode`/`apkSha256` et la cohérence de version entre tags.
 
 ## Android
 
@@ -49,7 +56,7 @@ Les workflows GitHub Actions `.github/workflows/ci.yml` (tests, lint), `release.
 - La clé de signature reste hors dépôt (secrets GitHub Actions ou `~/.cache/gdn-android/`).
 
 ## Démarrage rapide (online)
-> **Rappel Option A** : l’application online est gelée fonctionnellement. Le Lot 2 est livré (authentification HTTP Basic obligatoire, écoute locale `127.0.0.1` par défaut, `SECRET_KEY` obligatoire, CSP stricte, CSRF sur l’API JSON). En production, la placer derrière un reverse proxy HTTPS et ne jamais activer `GDN_ALLOW_ANONYMOUS` sur une interface réseau.
+> **Rappel Option A** : l’application online est gelée fonctionnellement. Les Lots 2 et 4 sont livrés (authentification HTTP Basic obligatoire, écoute locale `127.0.0.1` par défaut, `SECRET_KEY` obligatoire, CSP stricte, CSRF sur l’API JSON, journaux JSON corrélés, limitation des tentatives d’authentification, sauvegardes SQLite avant import et via `flask --app app backup-db`). En production, la placer derrière un reverse proxy HTTPS et ne jamais activer `GDN_ALLOW_ANONYMOUS` sur une interface réseau.
 
 ```bash
 cd apps/online
@@ -72,3 +79,4 @@ Application : http://127.0.0.1:5000 — voir `apps/online/README.md` (sécurité
 - La version hors ligne propose la sauvegarde et la restauration JSON complète des données locales (onglet Données), au format compatible avec le contrat partagé.
 - API JSON disponible : `/api/export`, `/api/import`, `/api/students`, `/api/subjects`, `/api/grades`, `/api/stats`.
 - Les fichiers personnels de la racine (documents, photos, archives, APK téléchargés) sont ignorés par Git.
+- Online (exploitation) : journaux JSON sur `stderr` ou `LOG_FILE`, sauvegardes SQLite dans `BACKUP_DIR` (rotation `BACKUP_KEEP`), limitation des échecs Basic `GDN_AUTH_RATE_LIMIT_MAX`/`GDN_AUTH_RATE_LIMIT_WINDOW` ; détails dans `apps/online/README.md`.

@@ -9,7 +9,9 @@ Vérifie :
 - l'absence de binaires/secrets interdits dans l'index Git ;
 - l'absence de création automatique de tables dans l'application online ;
 - le durcissement sécurité de l'application online (CSP stricte, aucun script
-  ou gestionnaire d'événement inline, écoute locale par défaut).
+  ou gestionnaire d'événement inline, écoute locale par défaut) et son
+  exploitation (journalisation JSON sans secret, limitation des tentatives,
+  sauvegardes SQLite avant import).
 
 Aucune dépendance externe requise (Python 3 + Node.js).
 """

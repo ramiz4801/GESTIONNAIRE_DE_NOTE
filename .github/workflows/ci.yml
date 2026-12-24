@@ -23,6 +23,24 @@ jobs:
       - name: Tests de la logique et des exports
         run: node --test tests/offline/*.test.js
 
+  e2e-offline:
+    name: Tests E2E offline (Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Synchroniser les fichiers générés
+        run: python3 scripts/sync_web.py
+      - name: Installer les dépendances Node
+        run: npm ci
+      - name: Installer Chromium pour Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Lancer les tests E2E
+        run: npx playwright test
+
   online-tests:
     name: Tests Flask online
     runs-on: ubuntu-latest

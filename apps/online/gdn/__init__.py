@@ -1,10 +1,9 @@
 """Factory de l'application Flask Gestionnaire de Notes."""
 from __future__ import annotations
 
-import logging
-
 from flask import Flask
 
+from .backups import backup_db_command
 from .config import (
     BASE_DIR,
     WEAK_SECRET_VALUES,
@@ -13,6 +12,7 @@ from .config import (
     load_environment,
 )
 from .extensions import db, migrate
+from .observability import configure_logging, init_request_logging, log_startup
 from .security import apply_security_headers, check_basic_auth, get_csrf_token
 
 __all__ = ["create_app", "db", "migrate"]
@@ -83,8 +83,7 @@ def create_app(config_object=None) -> Flask:
             app.config.from_object(config_object)
 
     _validate_runtime_config(app)
-
-    logging.basicConfig(level=logging.INFO)
+    configure_logging(app)
 
     db.init_app(app)
     migrate.init_app(app, db, directory=str(BASE_DIR / "migrations"))
@@ -93,6 +92,9 @@ def create_app(config_object=None) -> Flask:
 
     app.register_blueprint(web.bp)
     app.register_blueprint(api.bp)
+    app.cli.add_command(backup_db_command)
+
+    init_request_logging(app)
 
     @app.before_request
     def _authenticate():
@@ -106,4 +108,5 @@ def create_app(config_object=None) -> Flask:
     def _inject_helpers():
         return {"csrf_token": get_csrf_token}
 
+    log_startup(app)
     return app

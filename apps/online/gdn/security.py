@@ -2,11 +2,21 @@
 from __future__ import annotations
 
 import hmac
+import logging
 import secrets
 
 from flask import abort, current_app, jsonify, request, session
 
 from .config import is_loopback_host
+from .observability import log_event
+from .rate_limit import AuthRateLimiter
+
+_auth_rate_limiter = AuthRateLimiter()
+
+
+def reset_auth_rate_limiter() -> None:
+    """Réinitialise les compteurs de tentatives (tests / opérations)."""
+    _auth_rate_limiter.reset()
 
 
 def get_csrf_token() -> str:
@@ -49,9 +59,10 @@ def _auth_response(status: int, message: str):
 def check_basic_auth():
     """Contrôle l'accès : authentification obligatoire par défaut.
 
-    - identifiants définis : HTTP Basic exigé (401 si absent ou incorrect) ;
+    - identifiants définis : HTTP Basic exigé (401 si absent ou incorrect),
+      avec limitation des tentatives échouées par adresse IP (429) ;
     - aucun identifiant : accès refusé (503) sauf dérogation explicite
-      ``AUTH_ALLOW_ANONYMOUS`` pour un usage local ;
+      ``AUTH_ALLOW_ANONYMOUS`` pour un usage local sur boucle locale ;
     - configuration partielle (identifiant sans mot de passe ou inverse) :
       accès refusé (503).
     """
@@ -64,9 +75,30 @@ def check_basic_auth():
             current_app.config.get("HOST", "127.0.0.1")
         ):
             return None
+        reason = "anonymous_local_only" if allow_anonymous else "anonymous_disabled"
+        log_event("auth_denied", level=logging.WARNING, reason=reason)
         return _auth_response(503, "Authentification non configurée.")
     if not username or not password:
+        log_event("auth_denied", level=logging.WARNING, reason="partial_configuration")
         return _auth_response(503, "Authentification mal configurée.")
+
+    max_attempts = int(current_app.config.get("AUTH_RATE_LIMIT_MAX", 5) or 0)
+    window_seconds = int(current_app.config.get("AUTH_RATE_LIMIT_WINDOW", 60) or 60)
+    client_key = request.remote_addr or "unknown"
+    if max_attempts > 0:
+        retry_after = _auth_rate_limiter.retry_after(
+            client_key, max_attempts, window_seconds
+        )
+        if retry_after:
+            log_event(
+                "auth_rate_limited",
+                level=logging.WARNING,
+                reason="rate_limited",
+                retry_after=retry_after,
+            )
+            response = _auth_response(429, "Trop de tentatives. Réessayez plus tard.")
+            response.headers["Retry-After"] = str(retry_after)
+            return response
 
     auth = request.authorization
     valid = bool(
@@ -77,7 +109,12 @@ def check_basic_auth():
         and _same_secret(auth.password, password)
     )
     if valid:
+        if max_attempts > 0:
+            _auth_rate_limiter.reset(client_key)
         return None
+    if max_attempts > 0:
+        _auth_rate_limiter.record_failure(client_key, window_seconds)
+    log_event("auth_failed", level=logging.WARNING, reason="invalid_credentials")
     return _auth_response(401, "Authentication required")
 
 
