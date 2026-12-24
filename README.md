@@ -3,7 +3,7 @@
 Ce dépôt contient deux approches du même projet, avec un contrat de données partagé :
 
 - `apps/offline/` : version PWA installable, utilisable hors ligne (**source de vérité fonctionnelle** pour web, Android et bureau)
-- `apps/online/` : version web Flask (réseau, mono-utilisateur), **legacy / gelée fonctionnellement (Option A)** — seul le durcissement sécurité est prévu avant toute exposition réseau
+- `apps/online/` : version web Flask (réseau, mono-utilisateur), **legacy / gelée fonctionnellement (Option A)** — durcissement sécurité Lot 2 livré (authentification par défaut, bind local, secret obligatoire, CSP stricte, CSRF API)
 - `apps/android/` : projet Capacitor/Android qui embarque la PWA (sources et wrapper Gradle)
 - `apps/desktop/` : projet Electron Windows qui embarque la PWA
 - `shared/schema/data.schema.json` : contrat JSON partagé (socle `students` / `subjects` / `grades`) pour l’export/import et la sauvegarde/restauration ; `classes` et `settings` sont une extension hors ligne, ignorée par l’import online (pertes documentées dans `apps/online/README.md`)
@@ -49,7 +49,7 @@ Les workflows GitHub Actions `.github/workflows/ci.yml` (tests, lint), `release.
 - La clé de signature reste hors dépôt (secrets GitHub Actions ou `~/.cache/gdn-android/`).
 
 ## Démarrage rapide (online)
-> **Rappel Option A** : l’application online est gelée fonctionnellement et doit rester en accès local tant que le Lot 2 (authentification par défaut, bind restreint, secret obligatoire, CSP) n’est pas livré.
+> **Rappel Option A** : l’application online est gelée fonctionnellement. Le Lot 2 est livré (authentification HTTP Basic obligatoire, écoute locale `127.0.0.1` par défaut, `SECRET_KEY` obligatoire, CSP stricte, CSRF sur l’API JSON). En production, la placer derrière un reverse proxy HTTPS et ne jamais activer `GDN_ALLOW_ANONYMOUS` sur une interface réseau.
 
 ```bash
 cd apps/online
@@ -57,11 +57,12 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
+# Renseigner SECRET_KEY (32+ caractères aléatoires) et GDN_AUTH_USERNAME/GDN_AUTH_PASSWORD
 flask --app app db upgrade   # applique les migrations fournies
 python app.py
 ```
 
-Application : http://localhost:5000 — voir `apps/online/README.md` (authentification Basic optionnelle, CSRF, en-têtes de sécurité, structure en factory/blueprints/services).
+Application : http://127.0.0.1:5000 — voir `apps/online/README.md` (sécurité, configuration `.env`, déploiement derrière HTTPS, structure en factory/blueprints/services).
 
 ## Notes
 

@@ -52,7 +52,7 @@ python3 scripts/sync_web.py
 
 ## Statut et contrat partagé (Option A)
 - `apps/offline` est la **source de vérité fonctionnelle** (web, Android, bureau).
-- `apps/online` est **legacy / gelée fonctionnellement** ; seul le durcissement sécurité est prévu avant exposition réseau.
+- `apps/online` est **legacy / gelée fonctionnellement** ; le durcissement sécurité (Lot 2) est livré (authentification obligatoire, écoute locale par défaut, secret obligatoire, CSP stricte, CSRF API).
 - Le contrat partagé `shared/schema/data.schema.json` couvre le socle `students` / `subjects` / `grades`. Importer une sauvegarde offline dans online perd classes, années, métadonnées et réglages (détail dans `documentation/architecture.md` et `apps/online/README.md`).
 
 ## Android et bureau (hors dépôt pour les binaires)

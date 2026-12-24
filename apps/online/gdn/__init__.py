@@ -2,15 +2,66 @@
 from __future__ import annotations
 
 import logging
-import os
 
 from flask import Flask
 
-from .config import BASE_DIR, Config, load_environment
+from .config import (
+    BASE_DIR,
+    WEAK_SECRET_VALUES,
+    Config,
+    is_loopback_host,
+    load_environment,
+)
 from .extensions import db, migrate
 from .security import apply_security_headers, check_basic_auth, get_csrf_token
 
 __all__ = ["create_app", "db", "migrate"]
+
+MIN_SECRET_KEY_LENGTH = 32
+
+
+def _validate_runtime_config(app: Flask) -> None:
+    """Refuse (fail-closed) tout démarrage en configuration non sûre.
+
+    Les tests automatisés (``TESTING=True``) sont dispensés pour pouvoir
+    injecter des valeurs dédiées ; la vérification par requête reste active.
+    """
+    if app.config.get("TESTING"):
+        return
+
+    secret = str(app.config.get("SECRET_KEY") or "")
+    if (
+        secret.strip().lower() in WEAK_SECRET_VALUES
+        or secret.startswith("remplacer")
+        or len(secret) < MIN_SECRET_KEY_LENGTH
+    ):
+        raise RuntimeError(
+            "SECRET_KEY manquante ou trop faible : définissez une clé aléatoire "
+            f"d'au moins {MIN_SECRET_KEY_LENGTH} caractères "
+            '(ex. `python3 -c "import secrets; print(secrets.token_hex(32))"`).'
+        )
+
+    username = str(app.config.get("AUTH_USERNAME") or "")
+    password = str(app.config.get("AUTH_PASSWORD") or "")
+    allow_anonymous = bool(app.config.get("AUTH_ALLOW_ANONYMOUS"))
+    host = str(app.config.get("HOST") or "127.0.0.1")
+
+    if bool(username) != bool(password):
+        raise RuntimeError(
+            "GDN_AUTH_USERNAME et GDN_AUTH_PASSWORD doivent être définis ensemble."
+        )
+    if not (username and password):
+        if not allow_anonymous:
+            raise RuntimeError(
+                "Authentification requise : définissez GDN_AUTH_USERNAME et "
+                "GDN_AUTH_PASSWORD (ou GDN_ALLOW_ANONYMOUS=true pour un usage "
+                "local uniquement)."
+            )
+        if not is_loopback_host(host):
+            raise RuntimeError(
+                "GDN_ALLOW_ANONYMOUS=true n'est autorisé que sur une écoute "
+                "locale (HOST=127.0.0.1, localhost ou ::1)."
+            )
 
 
 def create_app(config_object=None) -> Flask:
@@ -30,6 +81,8 @@ def create_app(config_object=None) -> Flask:
             app.config.update(config_object)
         else:
             app.config.from_object(config_object)
+
+    _validate_runtime_config(app)
 
     logging.basicConfig(level=logging.INFO)
 

@@ -18,6 +18,7 @@ from flask_migrate import upgrade  # noqa: E402
 from sqlalchemy import inspect  # noqa: E402
 
 from gdn import create_app, db  # noqa: E402
+from gdn.config import is_loopback_host  # noqa: E402
 from gdn.models import Grade, Student, Subject  # noqa: E402
 from gdn.services.contract import load_schema, validate_contract  # noqa: E402
 
@@ -35,6 +36,8 @@ class OnlineTestCase(unittest.TestCase):
                 "CSRF_ENABLED": True,
                 "AUTH_USERNAME": "",
                 "AUTH_PASSWORD": "",
+                "AUTH_ALLOW_ANONYMOUS": True,
+                "HOST": "127.0.0.1",
             }
         )
         with cls.app.app_context():
@@ -69,6 +72,15 @@ class OnlineTestCase(unittest.TestCase):
             payload["csrf_token"] = token
         return self.client.post(path, data=payload, follow_redirects=follow)
 
+    def api_post(self, path, payload, token=None):
+        """POST JSON avec jeton CSRF (en-tête X-CSRF-Token) par défaut."""
+        headers = {}
+        if token is None:
+            headers["X-CSRF-Token"] = self.csrf_token()
+        elif token is not False:
+            headers["X-CSRF-Token"] = token
+        return self.client.post(path, json=payload, headers=headers)
+
     def add_student(self, name):
         response = self.post_form("/add_student", {"name": name})
         self.assertEqual(response.status_code, 302)
@@ -90,11 +102,44 @@ class OnlineTestCase(unittest.TestCase):
             self.assertEqual(response.status_code, 200, path)
             self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
             self.assertEqual(response.headers["X-Frame-Options"], "DENY")
-            self.assertIn("default-src 'self'", response.headers["Content-Security-Policy"])
+            self.assertEqual(response.headers["Cross-Origin-Opener-Policy"], "same-origin")
+            self.assertEqual(response.headers["Cross-Origin-Resource-Policy"], "same-origin")
+            csp = response.headers["Content-Security-Policy"]
+            self.assertIn("default-src 'self'", csp)
+            self.assertIn("script-src 'self'", csp)
+            self.assertIn("style-src 'self'", csp)
+            self.assertIn("form-action 'self'", csp)
+            self.assertNotIn("unsafe-inline", csp)
             self.assertIn("Referrer-Policy", response.headers)
+            html = response.get_data(as_text=True)
+            with self.subTest(path=path):
+                self.assertIsNone(
+                    re.search(r"<script(?![^>]*\bsrc=)[^>]*>", html),
+                    "script inline interdit par la CSP",
+                )
+                self.assertIsNone(
+                    re.search(r"\son[a-z]+\s*=", html),
+                    "gestionnaire d'événement inline interdit par la CSP",
+                )
+                self.assertNotIn("<style", html.lower())
         html = self.client.get("/").get_data(as_text=True)
         self.assertIn('name="csrf_token"', html)
+        self.assertIn('name="csrf-token"', html)
         self.assertIn("Gestionnaire de Notes", html)
+
+    def test_csrf_obligatoire_sur_api(self):
+        response = self.client.post("/api/students", json={"name": "Sans jeton"})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("CSRF", response.get_json()["error"])
+        response = self.api_post("/api/students", {"name": "Faux"}, token="invalide")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("CSRF", response.get_json()["error"])
+        with self.app.app_context():
+            self.assertEqual(Student.query.count(), 0)
+        response = self.api_post("/api/students", {"name": "Avec jeton"})
+        self.assertEqual(response.status_code, 201)
+        with self.app.app_context():
+            self.assertEqual(Student.query.count(), 1)
 
     def test_csrf_obligatoire_sur_les_formulaires(self):
         response = self.client.post("/add_student", data={"name": "Sans jeton"})
@@ -291,7 +336,7 @@ class OnlineTestCase(unittest.TestCase):
                 },
             },
         }
-        response = self.client.post("/api/import", json=payload)
+        response = self.api_post("/api/import", payload)
         self.assertEqual(response.status_code, 200, response.get_json())
         exported2 = self.client.get("/api/export").get_json()
         self.assertEqual([s["name"] for s in exported2["data"]["students"]], ["Brahim"])
@@ -311,7 +356,7 @@ class OnlineTestCase(unittest.TestCase):
                 "grades": [{"id": 1, "student_id": 1, "subject_id": 2, "value": 15}],
             },
         }
-        response = self.client.post("/api/import", json=payload)
+        response = self.api_post("/api/import", payload)
         self.assertEqual(response.status_code, 200, response.get_json())
         subjects = self.client.get("/api/subjects").get_json()
         scales = {s["name"]: s["scale"] for s in subjects}
@@ -350,32 +395,32 @@ class OnlineTestCase(unittest.TestCase):
             },
         ]
         for payload in bad_payloads:
-            response = self.client.post("/api/import", json=payload)
+            response = self.api_post("/api/import", payload)
             self.assertEqual(response.status_code, 400, payload)
         after = self.client.get("/api/export").get_json()
         self.assertEqual(after["data"], before["data"])
 
     def test_api_crud(self):
-        response = self.client.post("/api/students", json={"name": "Alice"})
+        response = self.api_post("/api/students", {"name": "Alice"})
         self.assertEqual(response.status_code, 201)
         student = response.get_json()
         self.assertEqual(set(student), {"id", "name"})
-        self.assertEqual(self.client.post("/api/students", json={"name": ""}).status_code, 400)
-        self.assertEqual(self.client.post("/api/students", json={"name": "Alice"}).status_code, 409)
+        self.assertEqual(self.api_post("/api/students", {"name": ""}).status_code, 400)
+        self.assertEqual(self.api_post("/api/students", {"name": "Alice"}).status_code, 409)
 
-        response = self.client.post("/api/subjects", json={"name": "Français", "scale": 10})
+        response = self.api_post("/api/subjects", {"name": "Français", "scale": 10})
         self.assertEqual(response.status_code, 201)
         subject = response.get_json()
         self.assertEqual(subject["scale"], 10)
 
-        response = self.client.post(
+        response = self.api_post(
             "/api/grades",
-            json={"student_id": student["id"], "subject_id": subject["id"], "value": 11},
+            {"student_id": student["id"], "subject_id": subject["id"], "value": 11},
         )
         self.assertEqual(response.status_code, 400)
-        response = self.client.post(
+        response = self.api_post(
             "/api/grades",
-            json={"student_id": student["id"], "subject_id": subject["id"], "value": 8},
+            {"student_id": student["id"], "subject_id": subject["id"], "value": 8},
         )
         self.assertEqual(response.status_code, 201)
         self.assertEqual(len(self.client.get("/api/grades").get_json()), 1)
@@ -447,6 +492,72 @@ class OnlineTestCase(unittest.TestCase):
         finally:
             self.app.config["AUTH_USERNAME"] = ""
             self.app.config["AUTH_PASSWORD"] = ""
+
+    def test_authentification_par_defaut_et_echec_ferme(self):
+        self.app.config["AUTH_ALLOW_ANONYMOUS"] = False
+        try:
+            for path in ("/", "/api/export"):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 503, path)
+            self.app.config["AUTH_USERNAME"] = "admin"
+            self.app.config["AUTH_PASSWORD"] = ""
+            self.assertEqual(self.client.get("/").status_code, 503)
+            self.assertEqual(self.client.get("/api/export").status_code, 503)
+        finally:
+            self.app.config["AUTH_ALLOW_ANONYMOUS"] = True
+            self.app.config["AUTH_USERNAME"] = ""
+            self.app.config["AUTH_PASSWORD"] = ""
+
+    def test_demarrage_refuse_configuration_non_sure(self):
+        strong = "a" * 64
+        base = {
+            "TESTING": False,
+            "SECRET_KEY": strong,
+            "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
+            "AUTH_USERNAME": "admin",
+            "AUTH_PASSWORD": "mot-de-passe-test",
+            "AUTH_ALLOW_ANONYMOUS": False,
+            "HOST": "127.0.0.1",
+        }
+        create_app(dict(base))
+        create_app(
+            {
+                **base,
+                "AUTH_USERNAME": "",
+                "AUTH_PASSWORD": "",
+                "AUTH_ALLOW_ANONYMOUS": True,
+            }
+        )
+        invalid = [
+            ({"SECRET_KEY": ""}, "SECRET_KEY"),
+            ({"SECRET_KEY": "change-me-in-production"}, "SECRET_KEY"),
+            ({"SECRET_KEY": "x" * 31}, "SECRET_KEY"),
+            ({"AUTH_USERNAME": "", "AUTH_PASSWORD": ""}, "Authentification requise"),
+            ({"AUTH_USERNAME": "", "AUTH_PASSWORD": "secret"}, "ensemble"),
+            ({"AUTH_USERNAME": "admin", "AUTH_PASSWORD": ""}, "ensemble"),
+            (
+                {
+                    "AUTH_USERNAME": "",
+                    "AUTH_PASSWORD": "",
+                    "AUTH_ALLOW_ANONYMOUS": True,
+                    "HOST": "0.0.0.0",
+                },
+                "écoute locale",
+            ),
+        ]
+        for overrides, expected in invalid:
+            with self.subTest(overrides=overrides):
+                with self.assertRaisesRegex(RuntimeError, expected):
+                    create_app({**base, **overrides})
+
+    def test_ecoute_locale_par_defaut(self):
+        self.assertTrue(is_loopback_host("127.0.0.1"))
+        self.assertTrue(is_loopback_host("localhost"))
+        self.assertTrue(is_loopback_host("::1"))
+        self.assertFalse(is_loopback_host("0.0.0.0"))
+        app_source = (ONLINE_DIR / "app.py").read_text(encoding="utf-8")
+        self.assertNotIn("0.0.0.0", app_source)
+        self.assertIn('app.config.get("HOST") or "127.0.0.1"', app_source)
 
     def test_schema_sans_moyenne_stockee_et_sans_creation_automatique(self):
         with self.app.app_context():

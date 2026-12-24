@@ -1,14 +1,76 @@
 // Thème clair / sombre
 function toggleDarkMode() {
     document.body.classList.toggle('dark-mode');
-    localStorage.setItem('darkMode', document.body.classList.contains('dark-mode'));
+    try {
+        localStorage.setItem('darkMode', document.body.classList.contains('dark-mode'));
+    } catch (error) {
+        // Stockage local indisponible : le thème reste appliqué pour la page.
+    }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-    if (localStorage.getItem('darkMode') === 'true') {
-        document.body.classList.add('dark-mode');
+function initDarkMode() {
+    try {
+        if (localStorage.getItem('darkMode') === 'true') {
+            document.body.classList.add('dark-mode');
+        }
+    } catch (error) {
+        // Stockage local indisponible : thème par défaut.
+    }
+    const toggle = document.getElementById('darkModeToggle');
+    if (toggle) toggle.addEventListener('click', toggleDarkMode);
+}
+
+function initAutoHideAlerts() {
+    document.querySelectorAll('.alert').forEach((alert) => {
+        setTimeout(() => {
+            alert.classList.add('is-hidden');
+            setTimeout(() => { alert.hidden = true; }, 400);
+        }, 5000);
+    });
+}
+
+function initConfirmForms() {
+    document.querySelectorAll('form[data-confirm]').forEach((form) => {
+        form.addEventListener('submit', (event) => {
+            if (!window.confirm(form.getAttribute('data-confirm') || 'Confirmer ?')) {
+                event.preventDefault();
+            }
+        });
+    });
+}
+
+function initAutoSubmit() {
+    document.querySelectorAll('[data-autosubmit]').forEach((element) => {
+        element.addEventListener('change', () => {
+            const form = element.form;
+            if (!form) return;
+            if (typeof form.requestSubmit === 'function') form.requestSubmit();
+            else form.submit();
+        });
+    });
+}
+
+function initGradeScale() {
+    const subjectSelect = document.getElementById('subject');
+    const gradeInput = document.getElementById('grade');
+    const gradeLabel = document.getElementById('gradeLabel');
+    if (!subjectSelect || !gradeInput || !gradeLabel) return;
+
+    function syncScale() {
+        const option = subjectSelect.options[subjectSelect.selectedIndex];
+        const scale = option ? (option.getAttribute('data-scale') || '20') : '20';
+        gradeInput.max = scale;
+        gradeLabel.textContent = 'Note /' + scale;
+        if (parseFloat(gradeInput.value) > parseFloat(scale)) {
+            gradeInput.value = '';
+        }
     }
 
+    subjectSelect.addEventListener('change', syncScale);
+    syncScale();
+}
+
+function initResultsFilters() {
     const searchInput = document.getElementById('student-search');
     const gradeFilter = document.getElementById('grade-filter');
     const rows = Array.from(document.querySelectorAll('#grades-table tbody tr'));
@@ -45,6 +107,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (searchInput) searchInput.addEventListener('input', applyFilters);
     if (gradeFilter) gradeFilter.addEventListener('change', applyFilters);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    initDarkMode();
+    initAutoHideAlerts();
+    initConfirmForms();
+    initAutoSubmit();
+    initGradeScale();
+    initResultsFilters();
 });
 
 // Notification légère (utilisée par les pages qui en ont besoin)

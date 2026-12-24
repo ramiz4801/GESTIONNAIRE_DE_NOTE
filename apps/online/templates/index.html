@@ -110,8 +110,7 @@
                     <form action="{{ url_for('web.update_subject_scale') }}" method="POST" class="inline-form scale-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <input type="hidden" name="subject_id" value="{{ subject.id }}">
-                        <select name="scale" class="scale-select" aria-label="Barème de {{ subject.name }}"
-                                onchange="this.form.submit()">
+                        <select name="scale" class="scale-select" data-autosubmit aria-label="Barème de {{ subject.name }}">
                             <option value="20" {% if subject.scale != 10 %}selected{% endif %}>/20</option>
                             <option value="10" {% if subject.scale == 10 %}selected{% endif %}>/10</option>
                         </select>
@@ -185,7 +184,7 @@
                         <button type="submit" class="btn btn-primary btn-sm">Enregistrer</button>
                     </form>
                 </details>
-                <form action="{{ url_for('web.delete_grade') }}" method="POST" class="inline-form" onsubmit="return confirm('Supprimer cette note ?')">
+                <form action="{{ url_for('web.delete_grade') }}" method="POST" class="inline-form" data-confirm="Supprimer cette note ?">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="grade_id" value="{{ grade.id }}">
                     <button type="submit" class="icon-btn" title="Supprimer la note" aria-label="Supprimer la note de {{ grade.student.name }} en {{ grade.subject.name }}">✕</button>
@@ -197,23 +196,4 @@
     </ul>
 </section>
 
-<script>
-    (function () {
-        var subjectSelect = document.getElementById('subject');
-        var gradeInput = document.getElementById('grade');
-        var gradeLabel = document.getElementById('gradeLabel');
-        if (!subjectSelect) return;
-        function syncScale() {
-            var option = subjectSelect.options[subjectSelect.selectedIndex];
-            var scale = option ? (option.getAttribute('data-scale') || '20') : '20';
-            gradeInput.max = scale;
-            gradeLabel.textContent = 'Note /' + scale;
-            if (parseFloat(gradeInput.value) > parseFloat(scale)) {
-                gradeInput.value = '';
-            }
-        }
-        subjectSelect.addEventListener('change', syncScale);
-        syncScale();
-    })();
-</script>
 {% endblock %}

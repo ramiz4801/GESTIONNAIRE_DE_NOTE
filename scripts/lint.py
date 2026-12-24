@@ -7,7 +7,9 @@ Vérifie :
 - la validité des fichiers JSON suivis ;
 - l'absence de dérive des fichiers générés (`scripts/sync_web.py --check`) ;
 - l'absence de binaires/secrets interdits dans l'index Git ;
-- l'absence de création automatique de tables dans l'application online.
+- l'absence de création automatique de tables dans l'application online ;
+- le durcissement sécurité de l'application online (CSP stricte, aucun script
+  ou gestionnaire d'événement inline, écoute locale par défaut).
 
 Aucune dépendance externe requise (Python 3 + Node.js).
 """
@@ -150,6 +152,40 @@ def check_online_runtime(errors: list[str]) -> None:
             )
 
 
+def check_online_security(errors: list[str]) -> None:
+    online = ROOT / "apps" / "online"
+    security = online / "gdn" / "security.py"
+    if security.exists() and "unsafe-inline" in security.read_text(encoding="utf-8"):
+        errors.append(
+            "Online : gdn/security.py contient unsafe-inline dans la politique CSP."
+        )
+    app_py = online / "app.py"
+    if app_py.exists() and "0.0.0.0" in app_py.read_text(encoding="utf-8"):
+        errors.append(
+            "Online : app.py expose 0.0.0.0 (écoute locale 127.0.0.1 attendue par défaut)."
+        )
+    templates_dir = online / "templates"
+    if not templates_dir.is_dir():
+        return
+    inline_script = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>")
+    inline_handler = re.compile(r"\son[a-z]+\s*=")
+    for path in sorted(templates_dir.glob("*.html")):
+        text = path.read_text(encoding="utf-8")
+        rel = path.relative_to(ROOT)
+        if inline_script.search(text):
+            errors.append(
+                f"Online : {rel} contient un script inline (CSP stricte : utiliser static/main.js)."
+            )
+        if inline_handler.search(text):
+            errors.append(
+                f"Online : {rel} contient un gestionnaire d'événement inline (CSP stricte)."
+            )
+        if "<style" in text.lower():
+            errors.append(
+                f"Online : {rel} contient un style inline (CSP stricte)."
+            )
+
+
 def check_version(errors: list[str]) -> None:
     result = subprocess.run(
         [sys.executable, str(ROOT / "scripts" / "check_version.py")],
@@ -171,13 +207,16 @@ def main() -> int:
     check_generated(errors)
     check_tracked_binaries(errors)
     check_online_runtime(errors)
+    check_online_security(errors)
     check_version(errors)
     if errors:
         print("Échec du lint :", file=sys.stderr)
         for error in errors:
             print(f"  - {error}", file=sys.stderr)
         return 1
-    print("Lint OK : syntaxe, JSON, génération, binaires et runtime online vérifiés.")
+    print(
+        "Lint OK : syntaxe, JSON, génération, binaires, runtime et sécurité online vérifiés."
+    )
     return 0
 
 

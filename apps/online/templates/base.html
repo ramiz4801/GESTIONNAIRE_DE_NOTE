@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#0f766e">
     <meta name="color-scheme" content="light dark">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{% block title %}Gestionnaire de Notes{% endblock %}</title>
     <link rel="icon" href="{{ url_for('static', filename='img/icon.svg') }}" type="image/svg+xml">
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
@@ -37,7 +38,7 @@
         </a>
         <div class="header-actions">
             <span class="pill">Serveur actif</span>
-            <button class="icon-toggle" type="button" onclick="toggleDarkMode()" aria-label="Basculer le thème clair/sombre">
+            <button class="icon-toggle" type="button" id="darkModeToggle" aria-label="Basculer le thème clair/sombre">
                 <span class="theme-icon" aria-hidden="true">◐</span>
             </button>
         </div>
@@ -76,16 +77,5 @@
             <a href="{{ url_for('api.export') }}">API JSON</a>
         </span>
     </footer>
-
-    <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            document.querySelectorAll('.alert').forEach(function (alert) {
-                setTimeout(function () {
-                    alert.classList.add('is-hidden');
-                    setTimeout(function () { alert.hidden = true; }, 400);
-                }, 5000);
-            });
-        });
-    </script>
 </body>
 </html>

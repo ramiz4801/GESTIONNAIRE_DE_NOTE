@@ -8,11 +8,23 @@ from flask import Blueprint, jsonify, request
 
 from ..extensions import db
 from ..models import Grade, Student, Subject
+from ..security import validate_csrf
 from ..services.contract import validate_contract
 from ..services.grades import compute_stats, normalize_scale
 
 logger = logging.getLogger(__name__)
 bp = Blueprint("api", __name__, url_prefix="/api")
+
+
+@bp.before_request
+def _csrf_protect():
+    validate_csrf()
+
+
+@bp.errorhandler(400)
+def _bad_request(error):
+    description = getattr(error, "description", None) or "Requête invalide"
+    return jsonify({"error": description}), 400
 
 
 @bp.route("/export")

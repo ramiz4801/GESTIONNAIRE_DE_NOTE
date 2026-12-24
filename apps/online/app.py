@@ -6,14 +6,19 @@ Aucune création automatique de tables n'est effectuée au démarrage.
 """
 from __future__ import annotations
 
-import os
-
 from gdn import create_app
+from gdn.config import is_loopback_host
 
 app = create_app()
 
 
 if __name__ == "__main__":
-    debug = os.environ.get("DEBUG", "false").lower() == "true"
-    port = int(os.environ.get("PORT", "5000"))
-    app.run(host="0.0.0.0", debug=debug, port=port)
+    host = str(app.config.get("HOST") or "127.0.0.1")
+    port = int(app.config.get("PORT") or 5000)
+    debug = bool(app.config.get("DEBUG"))
+    if debug and not is_loopback_host(host):
+        raise SystemExit(
+            "DEBUG=true est interdit sur une écoute réseau non locale "
+            "(utilisez HOST=127.0.0.1 ou désactivez DEBUG)."
+        )
+    app.run(host=host, debug=debug, port=port)
