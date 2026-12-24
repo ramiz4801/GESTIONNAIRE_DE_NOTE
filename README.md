@@ -2,11 +2,11 @@
 
 Ce dépôt contient deux approches du même projet, avec un contrat de données partagé :
 
-- `apps/offline/` : version PWA installable, utilisable hors ligne (source de la version web, Android et bureau)
-- `apps/online/` : version web Flask (avec réseau, mono-utilisateur)
+- `apps/offline/` : version PWA installable, utilisable hors ligne (**source de vérité fonctionnelle** pour web, Android et bureau)
+- `apps/online/` : version web Flask (réseau, mono-utilisateur), **legacy / gelée fonctionnellement (Option A)** — seul le durcissement sécurité est prévu avant toute exposition réseau
 - `apps/android/` : projet Capacitor/Android qui embarque la PWA (sources et wrapper Gradle)
 - `apps/desktop/` : projet Electron Windows qui embarque la PWA
-- `shared/schema/data.schema.json` : contrat JSON partagé pour l’export/import et la sauvegarde/restauration
+- `shared/schema/data.schema.json` : contrat JSON partagé (socle `students` / `subjects` / `grades`) pour l’export/import et la sauvegarde/restauration ; `classes` et `settings` sont une extension hors ligne, ignorée par l’import online (pertes documentées dans `apps/online/README.md`)
 - `documentation/` : documentation technique et guides de publication
 - `docs/` : site public généré (GitHub Pages) — ne pas modifier `docs/index.html` ni `docs/app/` à la main
 - `version.properties` : **source unique de version** (`versionName`, `versionCode`, `apkSha256`)
@@ -36,7 +36,7 @@ cd apps/online
 python3 scripts/lint.py
 ```
 
-Les workflows GitHub Actions `.github/workflows/ci.yml` (tests, lint), `release.yml` (build Android depuis les sources sur tag `v*`) et `pages.yml` (publication du site `docs/` généré) automatisent ces contrôles.
+Les workflows GitHub Actions `.github/workflows/ci.yml` (tests, lint), `release.yml` (contrôles qualité complets + build Android depuis les sources sur tag `v*`) et `pages.yml` (publication du site `docs/` généré) automatisent ces contrôles. `scripts/check_version.py` vérifie `versionName`/`versionCode`/`apkSha256` et la cohérence de version entre tags.
 
 ## Android
 
@@ -49,6 +49,7 @@ Les workflows GitHub Actions `.github/workflows/ci.yml` (tests, lint), `release.
 - La clé de signature reste hors dépôt (secrets GitHub Actions ou `~/.cache/gdn-android/`).
 
 ## Démarrage rapide (online)
+> **Rappel Option A** : l’application online est gelée fonctionnellement et doit rester en accès local tant que le Lot 2 (authentification par défaut, bind restreint, secret obligatoire, CSP) n’est pas livré.
 
 ```bash
 cd apps/online

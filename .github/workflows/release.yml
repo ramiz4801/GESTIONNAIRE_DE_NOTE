@@ -9,8 +9,53 @@ permissions:
   contents: write
 
 jobs:
+  quality-gate:
+    name: Contrôles qualité avant publication
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt et l'historique des tags
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Installer Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installer Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Installer les dépendances online
+        run: pip install -r apps/online/requirements.txt
+
+      - name: Vérifier version, tag, versionCode et empreinte
+        run: |
+          set -euo pipefail
+          PREVIOUS_TAG="$(git tag --sort=-v:refname | grep -vxF "${GITHUB_REF_NAME}" | head -1 || true)"
+          if [ -n "${PREVIOUS_TAG}" ]; then
+            python3 scripts/check_version.py --tag "${GITHUB_REF_NAME}" --previous-ref "${PREVIOUS_TAG}"
+          else
+            python3 scripts/check_version.py --tag "${GITHUB_REF_NAME}"
+          fi
+
+      - name: Synchroniser les fichiers générés
+        run: python3 scripts/sync_web.py
+
+      - name: Tests hors ligne (Node)
+        run: node --test tests/offline/*.test.js
+
+      - name: Tests online (Flask)
+        run: python -m unittest discover -s tests/online -p 'test_*.py' -v
+
+      - name: Lint et intégrité du dépôt
+        run: python3 scripts/lint.py
+
   release:
     name: Release ${{ github.ref_name }}
+    needs: quality-gate
     runs-on: ubuntu-latest
     steps:
       - name: Récupérer le dépôt
@@ -100,6 +145,8 @@ jobs:
           cp apps/android/android/app/build/outputs/bundle/release/app-release.aab dist/Gestionnaire-de-Notes.aab
           (cd dist && sha256sum Gestionnaire-de-Notes.apk > Gestionnaire-de-Notes.apk.sha256)
           (cd dist && sha256sum Gestionnaire-de-Notes.aab > Gestionnaire-de-Notes.aab.sha256)
+          (cd dist && sha256sum -c Gestionnaire-de-Notes.apk.sha256)
+          (cd dist && sha256sum -c Gestionnaire-de-Notes.aab.sha256)
           cat dist/*.sha256
 
       - name: Nettoyer les secrets temporaires

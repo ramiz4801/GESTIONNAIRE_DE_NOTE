@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "GestionnaireDeNoteExport",
-  "description": "Contrat partagé entre l'application online (export/import JSON) et l'application offline (sauvegarde/restauration JSON).",
+  "description": "Contrat partagé (Option A) : socle students/subjects/grades entre l'application online (legacy/gelée) et l'application offline. classes et settings sont une extension propre à la sauvegarde hors ligne, ignorée par l'import online (qui perd aussi les métadonnées riches des élèves et des matières).",
   "type": "object",
   "required": ["schemaVersion", "exportedAt", "data"],
   "properties": {

@@ -1034,3 +1034,23 @@ body.wizard-open { overflow: hidden; }
   .wizard-nav { width: 100%; }
   .wizard-nav .btn { flex: 1; }
 }
+
+.boot-error {
+  max-width: 680px;
+  margin: 2rem auto;
+  padding: 1.5rem;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--danger-soft);
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+.boot-error h2 {
+  margin: 0 0 0.75rem;
+  color: var(--danger);
+  font-size: 1.25rem;
+}
+.boot-error p {
+  margin: 0 0 1.25rem;
+  color: var(--muted);
+}

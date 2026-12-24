@@ -2,9 +2,9 @@ import {
   normalizeScale,
   normalizeRounding,
   normalizeSubject,
-  normalizeSubjectKey,
 } from './subjects.js';
 import { UNASSIGNED_CLASS_ID } from './domain/school.js';
+import { validateStudent, validateSubject, validateGrade } from './domain/validation.js';
 
 const DB_NAME = 'gestionnaire-notes-offline';
 const DB_VERSION = 4;
@@ -239,18 +239,42 @@ export async function openDB() {
   });
 }
 
-async function all(db, store) {
-  return reqp(db.transaction(store).objectStore(store).getAll());
+/** Lit plusieurs magasins dans une seule transaction pour appliquer les invariants. */
+async function loadValidationData(tx, stores) {
+  const requests = [];
+  const wanted = new Set(stores);
+  const read = (name) => (
+    wanted.has(name) ? reqp(tx.objectStore(name).getAll()) : Promise.resolve([])
+  );
+  requests.push(read('students'));
+  requests.push(read('subjects'));
+  requests.push(read('grades'));
+  requests.push(read('classes'));
+  requests.push(read('settings'));
+  const [students, subjects, grades, classes, settingsRows] = await Promise.all(requests);
+  const settings = Object.fromEntries(settingsRows.map((row) => [row.key, row.value]));
+  return {
+    students,
+    subjects,
+    grades,
+    classes,
+    settings,
+    activeYear: settings.activeSchoolYear || '',
+  };
 }
 
+/** Lecture cohérente de toute la base dans une transaction en lecture seule. */
 export async function getAllData(db) {
+  const stores = ['students', 'subjects', 'grades', 'classes', 'settings'];
+  const tx = db.transaction(stores, 'readonly');
   const [students, subjects, grades, classes, settingsRows] = await Promise.all([
-    all(db, 'students'),
-    all(db, 'subjects'),
-    all(db, 'grades'),
-    all(db, 'classes'),
-    all(db, 'settings'),
+    reqp(tx.objectStore('students').getAll()),
+    reqp(tx.objectStore('subjects').getAll()),
+    reqp(tx.objectStore('grades').getAll()),
+    reqp(tx.objectStore('classes').getAll()),
+    reqp(tx.objectStore('settings').getAll()),
   ]);
+  await txDone(tx);
   students.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   subjects.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   classes.sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || a.name.localeCompare(b.name, 'fr'));
@@ -334,72 +358,80 @@ export async function deleteSchoolYear(db, year) {
   return active;
 }
 
-export async function addStudent(db, student) {
-  const record = {
-    name: String(student.name || '').trim(),
-    class_id: Number(student.class_id),
-    school_year: student.school_year || currentSchoolYear(),
-    sex: ['M', 'F'].includes(student.sex) ? student.sex : '',
-    birthdate: student.birthdate || '',
-    notes: String(student.notes || '').trim(),
-    created_at: new Date().toISOString(),
-  };
-  if (!record.name) throw new Error('Le nom de l’élève est requis.');
-  if (!record.class_id) throw new Error('La classe de l’élève est requise.');
-  const tx = db.transaction('students', 'readwrite');
-  tx.objectStore('students').add(record);
-  await txDone(tx);
-}
-
-async function ensureUniqueSubjectName(store, classId, name, excludeId = null) {
-  const key = normalizeSubjectKey(name);
-  if (!key) return;
-  const rows = await reqp(store.getAll());
-  const duplicate = rows.some((row) => (
-    Number(row.class_id) === Number(classId)
-    && (excludeId == null || Number(row.id) !== Number(excludeId))
-    && normalizeSubjectKey(row.name) === key
-  ));
-  if (duplicate) throw new Error('Une matière porte déjà ce nom dans cette classe.');
-}
-
-export async function addSubject(db, data) {
-  const name = String(data?.name ?? '').trim();
-  const classId = Number(data?.class_id);
-  if (!name) throw new Error('Le nom de la matière est requis.');
-  if (!classId) throw new Error('La classe de la matière est requise.');
-  const record = normalizeSubject({ ...data, name, class_id: classId });
-  const tx = db.transaction('subjects', 'readwrite');
-  const store = tx.objectStore('subjects');
-  await ensureUniqueSubjectName(store, classId, name);
-  const id = await reqp(store.add({ ...record, created_at: new Date().toISOString() }));
-  await txDone(tx);
-  return id;
-}
-
-export async function updateStudent(db, id, data) {
-  const tx = db.transaction('students', 'readwrite');
-  const store = tx.objectStore('students');
-  const student = await reqp(store.get(Number(id)));
-  if (!student) {
+export async function addStudent(db, student = {}) {
+  const tx = db.transaction(['students', 'classes', 'settings'], 'readwrite');
+  try {
+    const data = await loadValidationData(tx, ['students', 'classes', 'settings']);
+    const input = {
+      ...student,
+      school_year: student.school_year || currentSchoolYear(),
+    };
+    const validated = validateStudent(data, input, { defaultSchoolYear: currentSchoolYear() });
+    const record = {
+      ...validated,
+      created_at: new Date().toISOString(),
+    };
+    const id = await reqp(tx.objectStore('students').add(record));
     await txDone(tx);
-    return;
+    return id;
+  } catch (error) {
+    try { tx.abort(); } catch (_) { /* transaction déjà terminée */ }
+    throw error;
   }
-  const next = { ...student };
-  if ('name' in data) next.name = String(data.name || '').trim();
-  if ('class_id' in data) next.class_id = Number(data.class_id);
-  if ('school_year' in data) next.school_year = data.school_year;
-  if ('sex' in data) next.sex = ['M', 'F'].includes(data.sex) ? data.sex : '';
-  if ('birthdate' in data) next.birthdate = data.birthdate || '';
-  if ('notes' in data) next.notes = String(data.notes || '').trim();
-  if (!next.name) throw new Error('Le nom de l’élève est requis.');
-  if (!next.class_id) throw new Error('La classe de l’élève est requise.');
-  store.put(next);
-  await txDone(tx);
+}
+
+export async function addSubject(db, data = {}) {
+  const tx = db.transaction(['subjects', 'classes', 'settings', 'grades'], 'readwrite');
+  try {
+    const existing = await loadValidationData(tx, ['subjects', 'classes', 'settings', 'grades']);
+    const record = validateSubject(existing, data);
+    const id = await reqp(tx.objectStore('subjects').add({
+      ...record,
+      created_at: new Date().toISOString(),
+    }));
+    await txDone(tx);
+    return id;
+  } catch (error) {
+    try { tx.abort(); } catch (_) { /* transaction déjà terminée */ }
+    throw error;
+  }
+}
+
+export async function updateStudent(db, id, data = {}) {
+  const tx = db.transaction(['students', 'classes', 'settings'], 'readwrite');
+  try {
+    const store = tx.objectStore('students');
+    const student = await reqp(store.get(Number(id)));
+    if (!student) {
+      await txDone(tx);
+      return null;
+    }
+    const merged = {
+      ...student,
+      ...('name' in data ? { name: data.name } : {}),
+      ...('class_id' in data ? { class_id: data.class_id } : {}),
+      ...('school_year' in data ? { school_year: data.school_year } : {}),
+      ...('sex' in data ? { sex: data.sex } : {}),
+      ...('birthdate' in data ? { birthdate: data.birthdate } : {}),
+      ...('notes' in data ? { notes: data.notes } : {}),
+    };
+    const existing = await loadValidationData(tx, ['students', 'classes', 'settings']);
+    const validated = validateStudent(existing, merged, {
+      excludeId: student.id,
+      defaultSchoolYear: currentSchoolYear(),
+    });
+    const next = { ...student, ...validated };
+    store.put(next);
+    await txDone(tx);
+    return next;
+  } catch (error) {
+    try { tx.abort(); } catch (_) { /* transaction déjà terminée */ }
+    throw error;
+  }
 }
 
 export async function updateSubject(db, id, data = {}, options = {}) {
-  const tx = db.transaction(['subjects', 'grades'], 'readwrite');
+  const tx = db.transaction(['subjects', 'grades', 'classes', 'settings'], 'readwrite');
   const store = tx.objectStore('subjects');
   try {
     const subject = await reqp(store.get(Number(id)));
@@ -407,10 +439,8 @@ export async function updateSubject(db, id, data = {}, options = {}) {
       await txDone(tx);
       return null;
     }
-    const next = normalizeSubject({ ...subject, ...data });
-    if (!next.name) throw new Error('Le nom de la matière est requis.');
-    if (!next.class_id) throw new Error('La classe de la matière est requise.');
-    await ensureUniqueSubjectName(store, next.class_id, next.name, id);
+    const existing = await loadValidationData(tx, ['subjects', 'grades', 'classes', 'settings']);
+    const next = validateSubject(existing, { ...subject, ...data }, { excludeId: id });
     const record = { ...subject, ...next, updated_at: new Date().toISOString() };
     store.put(record);
     const factor = Number(options.gradeFactor);
@@ -435,11 +465,28 @@ export async function updateSubject(db, id, data = {}, options = {}) {
 }
 
 export async function updateGrade(db, id, value) {
-  const tx = db.transaction('grades', 'readwrite');
-  const store = tx.objectStore('grades');
-  const grade = await reqp(store.get(Number(id)));
-  if (grade) store.put({ ...grade, value: Number(value) });
-  await txDone(tx);
+  const tx = db.transaction(['grades', 'students', 'subjects'], 'readwrite');
+  try {
+    const store = tx.objectStore('grades');
+    const grade = await reqp(store.get(Number(id)));
+    if (!grade) {
+      await txDone(tx);
+      return null;
+    }
+    const existing = await loadValidationData(tx, ['grades', 'students', 'subjects']);
+    const validated = validateGrade(existing, {
+      student_id: grade.student_id,
+      subject_id: grade.subject_id,
+      value,
+    });
+    const next = { ...grade, value: validated.value };
+    store.put(next);
+    await txDone(tx);
+    return next;
+  } catch (error) {
+    try { tx.abort(); } catch (_) { /* transaction déjà terminée */ }
+    throw error;
+  }
 }
 
 export async function deleteGrade(db, id) {
@@ -563,15 +610,21 @@ export async function convertSubjectGrades(db, subjectId, factor) {
   await txDone(tx);
 }
 
-export async function addGrade(db, { student_id, subject_id, value }) {
-  const tx = db.transaction('grades', 'readwrite');
-  tx.objectStore('grades').add({
-    student_id: Number(student_id),
-    subject_id: Number(subject_id),
-    value: Number(value),
-    created_at: new Date().toISOString(),
-  });
-  await txDone(tx);
+export async function addGrade(db, input = {}) {
+  const tx = db.transaction(['grades', 'students', 'subjects'], 'readwrite');
+  try {
+    const existing = await loadValidationData(tx, ['grades', 'students', 'subjects']);
+    const validated = validateGrade(existing, input);
+    const id = await reqp(tx.objectStore('grades').add({
+      ...validated,
+      created_at: new Date().toISOString(),
+    }));
+    await txDone(tx);
+    return id;
+  } catch (error) {
+    try { tx.abort(); } catch (_) { /* transaction déjà terminée */ }
+    throw error;
+  }
 }
 
 export async function deleteStudent(db, id) {
@@ -634,25 +687,32 @@ export async function remapStudentGrades(db, studentId, mappings) {
  * est créée dans la classe d'arrivée (target.class_id).
  */
 export async function moveStudentWithGrades(db, studentId, data = {}, plans = []) {
-  const tx = db.transaction(['students', 'subjects', 'grades'], 'readwrite');
+  const tx = db.transaction(
+    ['students', 'subjects', 'grades', 'classes', 'settings'],
+    'readwrite',
+  );
   try {
     const studentStore = tx.objectStore('students');
     const subjectStore = tx.objectStore('subjects');
     const gradeStore = tx.objectStore('grades');
     const student = await reqp(studentStore.get(Number(studentId)));
     if (!student) throw new Error('Élève introuvable.');
+    const existing = await loadValidationData(
+      tx,
+      ['students', 'subjects', 'grades', 'classes', 'settings'],
+    );
 
     const mappings = [];
     for (const plan of plans) {
       let targetId = Number(plan.target?.id);
       if (!plan.target?.id) {
         const classId = Number(plan.target?.class_id ?? data.class_id);
-        const record = normalizeSubject({ ...plan.target, class_id: classId });
-        await ensureUniqueSubjectName(subjectStore, record.class_id, record.name);
+        const record = validateSubject(existing, { ...plan.target, class_id: classId });
         targetId = await reqp(subjectStore.add({
           ...record,
           created_at: new Date().toISOString(),
         }));
+        existing.subjects.push({ ...record, id: targetId });
       }
       mappings.push({
         from: Number(plan.source.id),
@@ -677,15 +737,20 @@ export async function moveStudentWithGrades(db, studentId, data = {}, plans = []
       }
     }
 
-    const next = { ...student };
-    if ('name' in data) next.name = String(data.name || '').trim();
-    if ('class_id' in data) next.class_id = Number(data.class_id);
-    if ('school_year' in data) next.school_year = data.school_year;
-    if ('sex' in data) next.sex = ['M', 'F'].includes(data.sex) ? data.sex : '';
-    if ('birthdate' in data) next.birthdate = data.birthdate || '';
-    if ('notes' in data) next.notes = String(data.notes || '').trim();
-    if (!next.name) throw new Error('Le nom de l’élève est requis.');
-    if (!next.class_id) throw new Error('La classe de l’élève est requise.');
+    const merged = {
+      ...student,
+      ...('name' in data ? { name: data.name } : {}),
+      ...('class_id' in data ? { class_id: data.class_id } : {}),
+      ...('school_year' in data ? { school_year: data.school_year } : {}),
+      ...('sex' in data ? { sex: data.sex } : {}),
+      ...('birthdate' in data ? { birthdate: data.birthdate } : {}),
+      ...('notes' in data ? { notes: data.notes } : {}),
+    };
+    const validated = validateStudent(existing, merged, {
+      excludeId: student.id,
+      defaultSchoolYear: currentSchoolYear(),
+    });
+    const next = { ...student, ...validated };
     studentStore.put(next);
     await txDone(tx);
     return next;

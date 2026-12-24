@@ -2,6 +2,16 @@
 
 Application web Flask mono-utilisateur : gestion des élèves, matières, notes, résultats, graphiques et exports Excel/PDF.
 
+> **Statut : legacy / gelée fonctionnellement (Option A).** L'application online n'évolue plus fonctionnellement : la version offline (`apps/offline`) est la source de vérité. Le contrat partagé est limité au socle `students` / `subjects` / `grades`. Avant toute exposition réseau, le durcissement sécurité (Lot 2 : authentification par défaut, bind restreint, secret obligatoire, CSP) reste à réaliser.
+
+### Import offline → online : pertes attendues
+`POST /api/import` valide le contrat puis ne conserve que :
+- élèves : `id`, `name` ;
+- matières : `id`, `name`, `scale` (`coefficient` est recalculé du barème) ;
+- notes : `id`, `student_id`, `subject_id`, `value`, `created_at`.
+
+Sont volontairement ignorés (extension hors ligne) : `classes`, `class_id`, `school_year`, `sex`, `birthdate`, `notes` des élèves, `counts`, `rounding`, `coefficient` libre, `settings` (`schoolYears`, `activeSchoolYear`) et `class_subjects`. Un aller-retour offline → online → offline n'est donc pas fidèle ; la sauvegarde/restauration complète se fait côté offline.
+
 ## Architecture
 
 ```

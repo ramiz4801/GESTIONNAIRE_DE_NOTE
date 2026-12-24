@@ -19,7 +19,6 @@ import {
 import {
   subjectsForClass,
   normalizeScale,
-  normalizeSubjectKey,
 } from './subjects.js';
 import {
   formatBirthdate,
@@ -29,8 +28,8 @@ import {
 } from './domain/birthdate.js';
 import {
   classNameById,
-  studentYear,
 } from './domain/school.js';
+import { planStudentClassChange } from './domain/validation.js';
 import { createStore } from './store.js';
 import * as views from './views.js';
 import { exportScopedResults, buildExportState } from './services/export-service.js';
@@ -56,6 +55,7 @@ let activeTab = 'results';
 let gradePage = 1;
 let appReady = false;
 let appVersion = '';
+let bound = false;
 let toastTimer = null;
 let toastHideTimer = null;
 
@@ -157,38 +157,10 @@ async function saveSubjectForm(form) {
   const classId = Number(form.querySelector('select[name="class_id"]').value);
   const scale = normalizeScale(form.querySelector('select[name="scale"]').value);
   const rawCoefficient = form.querySelector('input[name="coefficient"]').value.replace(',', '.');
-  const coefficient = rawCoefficient === '' ? scale / 10 : Number.parseFloat(rawCoefficient);
+  const coefficient = rawCoefficient === '' ? '' : rawCoefficient;
   const rounding = Number(form.querySelector('select[name="rounding"]').value);
   const counts = form.querySelector('input[name="counts"]').checked;
-
-  if (!name) {
-    msg('Le nom de la matière ne peut pas être vide.', 'err');
-    return;
-  }
-  if (!classId) {
-    msg('La classe de la matière est requise.', 'err');
-    return;
-  }
-  if (!Number.isFinite(coefficient) || coefficient < 0 || coefficient > 100) {
-    msg('Le coefficient doit être compris entre 0 et 100.', 'err');
-    return;
-  }
-  const duplicate = state.subjects.some((item) => (
-    item.id !== id
-    && Number(item.class_id) === classId
-    && normalizeSubjectKey(item.name) === normalizeSubjectKey(name)
-  ));
-  if (duplicate) {
-    msg('Une matière porte déjà ce nom dans cette classe.', 'err');
-    return;
-  }
-
   const grades = state.grades.filter((grade) => Number(grade.subject_id) === id);
-  if (classId !== Number(subject.class_id) && grades.length) {
-    msg('Cette matière a déjà des notes : sa classe ne peut plus être changée.', 'err');
-    return;
-  }
-
   const previousScale = normalizeScale(subject.scale);
   if (scale !== previousScale && grades.length) {
     const example = scale === 10 ? '15/20 devient 7,5/10' : '7,5/10 devient 15/20';
@@ -319,27 +291,13 @@ function bind() {
     event.preventDefault();
     const state = store.state;
     const name = $('studentName').value.trim();
-    const classId = $('studentClass').value;
-    if (!name) return;
-    if (!classId) {
-      msg('Choisissez une classe avant d’ajouter l’élève.', 'err');
-      return;
-    }
-    const duplicate = state.students.some((student) => (
-      studentYear(student, state) === state.activeYear
-      && Number(student.class_id) === Number(classId)
-      && student.name.trim().toLowerCase() === name.toLowerCase()
-    ));
-    if (duplicate) {
-      msg('Un élève de cette classe porte déjà ce nom.', 'err');
-      return;
-    }
+    const classId = Number($('studentClass').value);
     const birthdate = birthdateFromInput($('studentBirthdate'));
     if (birthdate === null) return;
     try {
       await addStudent(store.db, {
         name,
-        class_id: Number(classId),
+        class_id: classId,
         school_year: state.activeYear,
         sex: $('studentSex').value,
         birthdate,
@@ -358,7 +316,6 @@ function bind() {
   $('classForm').addEventListener('submit', async (event) => {
     event.preventDefault();
     const name = $('className').value.trim();
-    if (!name) return;
     try {
       await addClass(store.db, name);
       $('className').value = '';
@@ -385,29 +342,11 @@ function bind() {
 
   $('subjectForm').addEventListener('submit', async (event) => {
     event.preventDefault();
-    const state = store.state;
     const name = $('subjectName').value.trim();
     const classId = Number($('subjectClass').value);
     const scale = normalizeScale($('subjectScale').value);
     const rawCoefficient = $('subjectCoefficient').value.replace(',', '.');
-    const coefficient = rawCoefficient === '' ? scale / 10 : Number.parseFloat(rawCoefficient);
-    if (!name) return;
-    if (!classId) {
-      msg('Choisissez la classe de la matière.', 'err');
-      return;
-    }
-    if (!Number.isFinite(coefficient) || coefficient < 0 || coefficient > 100) {
-      msg('Le coefficient doit être compris entre 0 et 100.', 'err');
-      return;
-    }
-    const duplicate = state.subjects.some((subject) => (
-      Number(subject.class_id) === classId
-      && normalizeSubjectKey(subject.name) === normalizeSubjectKey(name)
-    ));
-    if (duplicate) {
-      msg('Une matière porte déjà ce nom dans cette classe.', 'err');
-      return;
-    }
+    const coefficient = rawCoefficient === '' ? '' : rawCoefficient;
     try {
       await addSubject(store.db, { name, class_id: classId, scale, coefficient });
       $('subjectName').value = '';
@@ -426,27 +365,12 @@ function bind() {
 
   $('gradeForm').addEventListener('submit', async (event) => {
     event.preventDefault();
-    const state = store.state;
-    const studentId = $('gradeStudent').value;
-    const subjectId = $('gradeSubject').value;
-    const value = Number.parseFloat($('gradeValue').value.replace(',', '.'));
-    if (!studentId || !subjectId || Number.isNaN(value)) {
-      msg('Choisissez un élève, une matière et saisissez une note.', 'err');
-      return;
-    }
-    const student = state.students.find((item) => String(item.id) === studentId);
-    const selectedSubject = state.subjects.find((subject) => String(subject.id) === subjectId);
-    if (!student || !selectedSubject || Number(selectedSubject.class_id) !== Number(student.class_id)) {
-      msg('Cette matière n’appartient pas à la classe de l’élève.', 'err');
-      return;
-    }
-    const max = normalizeScale(selectedSubject.scale);
-    if (value < 0 || value > max) {
-      msg(`La note doit être comprise entre 0 et ${max}.`, 'err');
-      return;
-    }
     try {
-      await addGrade(store.db, { student_id: studentId, subject_id: subjectId, value });
+      await addGrade(store.db, {
+        student_id: $('gradeStudent').value,
+        subject_id: $('gradeSubject').value,
+        value: $('gradeValue').value,
+      });
       $('gradeValue').value = '';
       gradePage = 1;
       if ($('gradeSearch')) $('gradeSearch').value = '';
@@ -464,6 +388,7 @@ function bind() {
   });
 
   document.body.addEventListener('click', async (event) => {
+    try {
     const state = store.state;
     const db = store.db;
     const classFilterBtn = event.target.closest('[data-class-filter]');
@@ -553,6 +478,9 @@ function bind() {
         }
       }
     }
+    } catch (error) {
+      msg(`Opération impossible : ${error.message}`, 'err');
+    }
   });
 
   document.body.addEventListener('submit', async (event) => {
@@ -569,66 +497,15 @@ function bind() {
     if (saveStudentId) {
       const name = form.querySelector('input[name="name"]').value.trim();
       const classId = Number(form.querySelector('select[name="class_id"]').value);
-      if (!name) {
-        msg('Le nom ne peut pas être vide.', 'err');
-        return;
-      }
-      if (!classId) {
-        msg('La classe est requise.', 'err');
-        return;
-      }
       const student = state.students.find((item) => item.id === Number(saveStudentId));
       if (!student) {
         msg('Élève introuvable.', 'err');
         return;
       }
-      const duplicate = state.students.some((item) => (
-        item.id !== Number(saveStudentId)
-        && studentYear(item, state) === studentYear(student, state)
-        && Number(item.class_id) === classId
-        && item.name.trim().toLowerCase() === name.toLowerCase()
-      ));
-      if (duplicate) {
-        msg('Un élève de cette classe porte déjà ce nom.', 'err');
-        return;
-      }
       const birthdate = birthdateFromInput(form.querySelector('input[name="birthdate"]'));
       if (birthdate === null) return;
       const classChanged = Number(student.class_id) !== classId;
-      let plans = [];
-      if (classChanged) {
-        const sources = [...new Set(
-          state.grades
-            .filter((grade) => Number(grade.student_id) === Number(student.id))
-            .map((grade) => Number(grade.subject_id)),
-        )]
-          .map((subjectId) => state.subjects.find((subject) => Number(subject.id) === subjectId))
-          .filter(Boolean);
-        const targetByName = new Map(
-          subjectsForClass(state, classId)
-            .map((subject) => [normalizeSubjectKey(subject.name), subject]),
-        );
-        const planned = new Map();
-        plans = sources.map((source) => {
-          const key = normalizeSubjectKey(source.name);
-          let target = targetByName.get(key) || planned.get(key);
-          if (!target) {
-            target = {
-              ...source,
-              id: null,
-              class_id: classId,
-              created: true,
-            };
-            planned.set(key, target);
-          }
-          return {
-            source,
-            target,
-            created: !target.id,
-            factor: normalizeScale(target.scale) / normalizeScale(source.scale),
-          };
-        });
-      }
+      const plans = classChanged ? planStudentClassChange(state, student, classId) : [];
       if (plans.length) {
         const movedTo = classNameById(classId, state);
         const details = plans
@@ -663,10 +540,6 @@ function bind() {
 
     if (saveClassId) {
       const name = form.querySelector('input[name="name"]').value.trim();
-      if (!name) {
-        msg('Le nom de la classe ne peut pas être vide.', 'err');
-        return;
-      }
       try {
         await renameClass(db, saveClassId, name);
         await store.refresh();
@@ -683,26 +556,9 @@ function bind() {
     }
 
     const gradeId = Number(saveGradeId);
-    const grade = state.grades.find((item) => item.id === gradeId);
-    if (!grade) {
-      msg('Note introuvable.', 'err');
-      return;
-    }
-    const subject = state.subjects.find((item) => item.id === grade.subject_id);
-    const student = state.students.find((item) => item.id === Number(grade.student_id));
-    if (!subject || !student || Number(subject.class_id) !== Number(student.class_id)) {
-      msg('Cette matière n’appartient pas à la classe de l’élève.', 'err');
-      return;
-    }
-    const max = normalizeScale(subject.scale);
-    const raw = form.querySelector('input[name="value"]').value.replace(',', '.');
-    const value = Number.parseFloat(raw);
-    if (Number.isNaN(value) || value < 0 || value > max) {
-      msg(`La note doit être comprise entre 0 et ${max}.`, 'err');
-      return;
-    }
+    const raw = form.querySelector('input[name="value"]').value;
     try {
-      await updateGrade(db, gradeId, value);
+      await updateGrade(db, gradeId, raw);
       await store.refresh();
       msg('Note mise à jour.', 'ok');
     } catch (error) {
@@ -712,11 +568,15 @@ function bind() {
 
   document.body.addEventListener('change', async (event) => {
     if (event.target.id === 'schoolYearSelect') {
-      await setActiveSchoolYear(store.db, event.target.value);
-      gradePage = 1;
-      $('gradeSearch').value = '';
-      await store.refresh();
-      msg(`Année ${event.target.value} ouverte.`, 'ok');
+      try {
+        await setActiveSchoolYear(store.db, event.target.value);
+        gradePage = 1;
+        if ($('gradeSearch')) $('gradeSearch').value = '';
+        await store.refresh();
+        msg(`Année ${event.target.value} ouverte.`, 'ok');
+      } catch (error) {
+        msg(`Impossible d’ouvrir l’année : ${error.message}`, 'err');
+      }
       return;
     }
     if (event.target.id === 'subjectClassSelect') {
@@ -778,9 +638,13 @@ function bind() {
 
   $('resetBtn').addEventListener('click', async () => {
     if (!confirm('Supprimer définitivement tous les élèves, matières et notes ? Les classes et les années sont conservées.')) return;
-    await clearAll(store.db);
-    await store.refresh();
-    msg('Élèves, matières et notes supprimés.', 'ok');
+    try {
+      await clearAll(store.db);
+      await store.refresh();
+      msg('Élèves, matières et notes supprimés.', 'ok');
+    } catch (error) {
+      msg(`Impossible de réinitialiser les données : ${error.message}`, 'err');
+    }
   });
 
   $('seedBtn').addEventListener('click', seed);
@@ -823,24 +687,55 @@ function launchSetupWizard() {
   });
 }
 
-(async function init() {
+function hideBootError() {
+  const panel = $('bootError');
+  if (panel) panel.hidden = true;
+  const shell = document.querySelector('.app-shell');
+  if (shell) shell.hidden = false;
+}
+
+function showBootError(error) {
+  const panel = $('bootError');
+  const detail = $('bootErrorMessage');
+  const message = error?.message || 'Erreur inconnue.';
+  if (detail) {
+    detail.textContent = `Impossible d’ouvrir le stockage local (${message}). Vérifiez que le stockage du navigateur ou de l’appareil est autorisé, puis réessayez.`;
+  }
+  if (!panel) {
+    msg(`Impossible d’ouvrir le stockage local : ${message}`, 'err');
+    return;
+  }
+  const shell = document.querySelector('.app-shell');
+  if (shell) shell.hidden = true;
+  panel.hidden = false;
+  const retry = $('bootRetryBtn');
+  if (retry) retry.onclick = () => startApp();
+}
+
+async function startApp() {
   try {
+    hideBootError();
     await store.init();
     await displayVersion();
     appReady = true;
-    bind();
-    setupTabs();
+    if (!bound) {
+      bound = true;
+      bind();
+      setupTabs();
+    }
     render();
     if (needsSetup(store.state)) {
       launchSetupWizard();
     } else if (!isSetupDone()) {
       markSetupDone();
     }
+    // Dans l'APK et l'application de bureau, les fichiers sont déjà embarqués :
+    // le Service Worker n'est enregistré que dans le navigateur (PWA).
+    await registerServiceWorker();
   } catch (error) {
-    msg(`Impossible d’ouvrir le stockage local : ${error.message}`, 'err');
-    return;
+    appReady = false;
+    showBootError(error);
   }
-  // Dans l'APK et l'application de bureau, les fichiers sont déjà embarqués :
-  // le Service Worker n'est enregistré que dans le navigateur (PWA).
-  await registerServiceWorker();
-})();
+}
+
+startApp();

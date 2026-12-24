@@ -50,7 +50,7 @@ Sans `keystore.properties`, Gradle produit un APK non signé, à ne pas diffuser
 
 ## Publier une nouvelle version
 
-1. Mettre à jour `version.properties` (`versionName`, `versionCode`, `apkSha256` attendu) — **source unique de version** utilisée par Gradle, le Service Worker, le site et les paquets.
+1. Mettre à jour `version.properties` (`versionName`, `versionCode`, `apkSha256`) — **source unique de version** utilisée par Gradle, le Service Worker, le site et les paquets. `apkSha256` doit contenir l’empreinte SHA-256 réelle de l’APK (64 hexadécimales, jamais la valeur factice `000…`) : `python3 scripts/check_version.py` le vérifie.
 2. Mettre à jour `documentation/android-apk.md` et le cas échéant le changelog.
 3. Committer et pousser sur `main` ; vérifier la CI.
 4. Créer et pousser un tag correspondant exactement à `versionName` :
@@ -60,7 +60,7 @@ Sans `keystore.properties`, Gradle produit un APK non signé, à ne pas diffuser
    git push origin v1.5.4
    ```
 
-5. Le workflow `.github/workflows/release.yml` vérifie la cohérence du tag, génère les assets (`scripts/sync_web.py`), construit `assembleRelease` et `bundleRelease` avec les secrets de signature, renomme l’APK en `Gestionnaire-de-Notes.apk` et attache l’APK, l’AAB et les empreintes SHA-256 à la Release GitHub.
+5. Le workflow `.github/workflows/release.yml` exécute d’abord un garde-fou qualité (cohérence tag/`versionName`, `versionCode` strictement croissant par rapport au tag précédent, empreinte SHA-256 renseignée, tests offline + online, lint, vérification `versionCode`/empreintes), puis génère les assets (`scripts/sync_web.py`), construit `assembleRelease` et `bundleRelease` avec les secrets de signature, renomme l’APK en `Gestionnaire-de-Notes.apk` et attache l’APK, l’AAB et les empreintes SHA-256 vérifiées à la Release GitHub. Aucune publication n’a lieu si un contrôle échoue.
 
 Secrets GitHub Actions requis pour la signature : `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
 

@@ -16,26 +16,29 @@ Quatre déclinaisons du même produit à partir d'une base commune :
   - le champ `version` des `package.json`/`package-lock.json` Android et bureau.
 - Ces fichiers générés (sauf sources de configuration) ainsi que les binaires APK/AAB/installateurs sont ignorés par Git. Les workflows CI/Pages/Release les reconstruisent.
 
-## Contrat partagé
+## Contrat partagé (socle `students` / `subjects` / `grades`)
 - Schéma : `shared/schema/data.schema.json` (`schemaVersion = 1`).
-- Entités : `students`, `subjects`, `grades`, plus `classes` et `settings` pour la sauvegarde hors ligne.
+- **Option A retenue** : `apps/online` est une application **legacy, gelée fonctionnellement**. Elle ne reçoit plus de nouvelles fonctionnalités (hors durcissement sécurité, Lot 2 avant toute exposition réseau). La progression fonctionnelle se fait dans `apps/offline`, source de vérité.
+- Le contrat partagé se limite au socle `students`, `subjects`, `grades` (`id`, `name`, barème `scale`, `value`…). Les champs `classes` et `settings`, ainsi que les métadonnées riches de l'élève et des matières, sont une **extension propre à la sauvegarde hors ligne**.
 - Endpoints online : `GET /api/export`, `POST /api/import`, CRUD `/api/students`, `/api/subjects`, `/api/grades`, `GET /api/stats`.
 - L'import online et la restauration hors ligne valident le contrat avant toute écriture ; un import/une restauration invalide ne modifie rien.
+- **Import offline → online (perte documentée)** : seuls l'identifiant et le nom des élèves, l'identifiant, le nom et le barème des matières, et la valeur des notes sont conservés. Sont ignorés : classes (`class_id`, `classes`), années scolaires (`school_year`, `activeSchoolYear`, `schoolYears`), métadonnées élèves (`sex`, `birthdate`, `notes`, `created_at`), réglages matières (`coefficient` recalculé du barème, `counts`, `rounding`, `created_at`) et `class_subjects`. Un aller-retour offline → online → offline n'est donc pas fidèle.
 - `coefficient` reste exposé dans le JSON online (2 pour /20, 1 pour /10) ; l'import accepte `scale` ou l'ancien `coefficient`.
-- La sauvegarde/restauration JSON hors ligne (onglet Données) utilise le même format, avec validation complète.
+- La sauvegarde/restauration JSON hors ligne (onglet Données) utilise le même format étendu, avec validation complète.
 
 ## Application offline (`apps/offline`)
-- `js/domain/` : logique pure testée (`birthdate.js`, `grades.js`, `school.js`, `setup.js`).
+- `js/domain/` : logique pure testée (`birthdate.js`, `grades.js`, `school.js`, `setup.js`, `validation.js`).
 - `js/subjects.js`, `js/exporters.js` : règles des matières et génération XLSX.
 - `js/bulletins.js`, `js/setup.js` : génération des bulletins PDF et assistant de configuration.
-- `js/db.js` : IndexedDB v4, migrations, opérations multi-magasins atomiques (changement de classe, restauration).
-- `js/store.js` : état applicatif et abonnements.
+- `js/db.js` : IndexedDB v4, migrations, opérations multi-magasins atomiques (changement de classe, assistant, restauration) ; les invariants métier y sont appliqués via `domain/validation.js` avant toute écriture ; `getAllData` lit tous les magasins dans une transaction unique.
+- `js/store.js`, `js/sync.js` : état applicatif, rechargement sérialisé et synchronisation inter-onglets (BroadcastChannel, repli `storage`).
 - `js/views.js` : rendu HTML sans accès direct au stockage.
-- `js/backup.js` et `js/services/` : validation/sérialisation des sauvegardes, export Excel/PDF, application de l'assistant, plateforme.
-- `js/app.js` : point d'entrée et événements.
-- Tests : `tests/offline/*.test.js` avec `node --test`.
+- `js/backup.js` et `js/services/` : validation/sérialisation des sauvegardes, export Excel/PDF, application atomique de l'assistant, plateforme.
+- `js/app.js` : point d'entrée, événements protégés et écran de reprise si IndexedDB ne peut pas s'ouvrir.
+- Tests : `tests/offline/*.test.js` avec `node --test` (dont intégration IndexedDB simulée par `tests/offline/helpers/fake-indexeddb.js`).
 
-## Application online (`apps/online`)
+## Application online (`apps/online`, legacy gelée)
+> **Statut : legacy / gelée fonctionnellement (Option A).** Aucune nouvelle fonctionnalité métier n'est ajoutée ici : la source de vérité fonctionnelle est `apps/offline`. Seul le durcissement sécurité (Lot 2 : authentification par défaut, bind réseau restreint, secrets, CSP) est prévu avant toute exposition réseau. Le contrat partagé est limité au socle `students` / `subjects` / `grades` ; importer une sauvegarde offline vers online ignore classes, années, métadonnées et réglages (voir `apps/online/README.md` et `documentation/architecture.md`).
 - Factory `gdn/__init__.py` (`create_app`), configuration `gdn/config.py`, extensions `gdn/extensions.py`.
 - Blueprints : `gdn/blueprints/web.py` (pages/formulaires) et `gdn/blueprints/api.py` (JSON).
 - Services : `gdn/services/grades.py` (moyennes/statistiques/graphique), `exports.py` (Excel/PDF), `contract.py` (validation du schéma partagé).
@@ -48,7 +51,7 @@ Quatre déclinaisons du même produit à partir d'une base commune :
 - `scripts/lint.py` : syntaxe Python/JS, JSON, contrôle de dérive, absence de binaires/secrets suivis, absence de `create_all`.
 - `.github/workflows/ci.yml` : tests offline, tests online, lint.
 - `.github/workflows/pages.yml` : génération et déploiement de `docs/` sur GitHub Pages.
-- `.github/workflows/release.yml` : sur tag `v*`, vérifie la version, construit APK/AAB signés depuis les sources avec les secrets de signature et publie la Release GitHub.
+- `.github/workflows/release.yml` : sur tag `v*`, vérifie d'abord la cohérence de version et exécute les mêmes contrôles qualité que la CI (tests offline, tests online, lint, vérification des empreintes/`versionCode`), puis construit l'APK/AAB signé depuis les sources et publie la Release GitHub.
 - `.editorconfig` : conventions d'indentation/fins de ligne.
 
 ## Limites connues

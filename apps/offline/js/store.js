@@ -8,6 +8,7 @@ import {
   ensureSubjectDefaults,
   currentSchoolYear,
 } from './db.js';
+import { createSyncBus } from './sync.js';
 
 const SCALE_KEY = 'gdn-scale';
 const DEFAULT_SCALE_KEY = 'gdn-default-scale';
@@ -52,10 +53,50 @@ function initialState() {
   };
 }
 
-export function createStore() {
+export function createStore(options = {}) {
   let db = null;
   let state = initialState();
   const listeners = new Set();
+  let syncBus = null;
+  let unsubscribeSync = null;
+  let loadChain = Promise.resolve();
+  let closed = false;
+
+  async function loadState() {
+    const schoolSettings = await ensureSchoolSettings(db);
+    const data = await getAllData(db);
+    let classFilter = getStoredClassFilter();
+    if (classFilter !== 'all'
+      && !data.classes.some((klass) => String(klass.id) === String(classFilter))) {
+      classFilter = 'all';
+      storeClassFilter('all');
+    }
+    state = {
+      ...state,
+      ...data,
+      settings: { ...data.settings, ...schoolSettings },
+      activeYear: schoolSettings.activeSchoolYear,
+      classFilter,
+    };
+    store.notify();
+    return state;
+  }
+
+  function enqueueLoad() {
+    const next = loadChain.then(loadState, loadState);
+    loadChain = next.catch(() => {});
+    return next;
+  }
+
+  function setupSync() {
+    if (syncBus || options.sync === false) return;
+    syncBus = createSyncBus();
+    unsubscribeSync = syncBus.subscribe(() => {
+      if (closed) return;
+      // Rechargement silencieux : on ne rediffuse pas l'événement reçu.
+      enqueueLoad().catch(() => {});
+    });
+  }
 
   const store = {
     get db() {
@@ -79,27 +120,26 @@ export function createStore() {
     async init() {
       db = await openDB();
       await ensureSubjectDefaults(db);
-      await store.refresh();
+      if (!closed) setupSync();
+      await enqueueLoad();
       return store;
     },
     async refresh() {
-      const data = await getAllData(db);
-      const schoolSettings = await ensureSchoolSettings(db);
-      let classFilter = getStoredClassFilter();
-      if (classFilter !== 'all'
-        && !data.classes.some((klass) => String(klass.id) === String(classFilter))) {
-        classFilter = 'all';
-        storeClassFilter('all');
-      }
-      state = {
-        ...state,
-        ...data,
-        settings: { ...data.settings, ...schoolSettings },
-        activeYear: schoolSettings.activeSchoolYear,
-        classFilter,
-      };
-      store.notify();
-      return state;
+      const result = await enqueueLoad();
+      syncBus?.emit();
+      return result;
+    },
+    /** Recharge l'état suite à une modification venue d'un autre onglet. */
+    reload() {
+      return enqueueLoad();
+    },
+    destroy() {
+      closed = true;
+      unsubscribeSync?.();
+      unsubscribeSync = null;
+      syncBus?.close();
+      syncBus = null;
+      listeners.clear();
     },
   };
 

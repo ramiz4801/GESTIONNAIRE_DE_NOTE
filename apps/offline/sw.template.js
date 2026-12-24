@@ -19,6 +19,8 @@ const ASSETS = [
   './js/domain/grades.js',
   './js/domain/school.js',
   './js/domain/setup.js',
+  './js/domain/validation.js',
+  './js/sync.js',
   './js/services/backup-service.js',
   './js/services/bulletin-service.js',
   './js/services/export-service.js',

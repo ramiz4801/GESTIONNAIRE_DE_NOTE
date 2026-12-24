@@ -150,6 +150,19 @@ def check_online_runtime(errors: list[str]) -> None:
             )
 
 
+def check_version(errors: list[str]) -> None:
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "check_version.py")],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        output = (result.stderr or result.stdout).strip()
+        for line in output.splitlines():
+            errors.append(f"Version : {line.strip()}")
+
+
 def main() -> int:
     errors: list[str] = []
     check_python(errors)
@@ -158,6 +171,7 @@ def main() -> int:
     check_generated(errors)
     check_tracked_binaries(errors)
     check_online_runtime(errors)
+    check_version(errors)
     if errors:
         print("Échec du lint :", file=sys.stderr)
         for error in errors:
