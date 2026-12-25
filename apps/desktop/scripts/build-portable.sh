@@ -8,7 +8,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # Garantit que version.json/sw.js et les copies dérivées sont à jour.
-python3 "${ROOT}/../scripts/sync_web.py" >/dev/null
+python3 "${ROOT}/../../scripts/sync_web.py" >/dev/null
 VERSION="$(python3 -c "import json;print(json.load(open('${ROOT}/package.json'))['version'])")"
 ELECTRON_VERSION="$(python3 -c "import json;print(json.load(open('${ROOT}/package.json'))['devDependencies']['electron'])")"
 WORK="${WORK:-${ROOT}/build}"

@@ -56,7 +56,7 @@ Quatre déclinaisons du même produit à partir d'une base commune :
 - `.editorconfig` : conventions d'indentation/fins de ligne.
 
 ## Limites connues
-- La version bureau Windows publiée reste historiquement 1.3.0 ; les sources actuelles (`apps/desktop`) suivent `version.properties` (1.5.4) et se reconstruisent localement.
+- La version bureau Windows publiée est 1.5.5 ; les sources actuelles (`apps/desktop`) suivent `version.properties` (1.5.5) et se reconstruisent localement.
 - La publication GitHub Pages par workflow nécessite que la source Pages du dépôt soit réglée sur « GitHub Actions » ; la publication Play Store reste manuelle (identifiants Play Console hors dépôt).
 - Online : l'authentification HTTP Basic doit impérativement être servie derrière HTTPS (reverse proxy) ; `GDN_ALLOW_ANONYMOUS=true` est réservé au développement local sur boucle locale.
 - Online : la limitation des tentatives est stockée en mémoire par processus ; en multi-workers ou multi-instances, compléter par une limitation au niveau du reverse proxy. Les sauvegardes automatiques/cli ne concernent que SQLite et la restauration est manuelle (application arrêtée).

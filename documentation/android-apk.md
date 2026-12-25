@@ -4,20 +4,20 @@
 
 - **Page de téléchargement** : <https://ramiz4801.github.io/GESTIONNAIRE_DE_NOTE/>
 - **Lien direct stable** : <https://github.com/ramiz4801/GESTIONNAIRE_DE_NOTE/releases/latest/download/Gestionnaire-de-Notes.apk>
-- **Version actuelle** : définie par `version.properties` (`versionName=1.5.4`, `versionCode=13`), Android 7.0 (API 24) ou supérieur, environ 3,5 Mo.
+- **Version actuelle** : définie par `version.properties` (`versionName=1.5.5`, `versionCode=14`), Android 7.0 (API 24) ou supérieur, environ 3,5 Mo.
 - **Aucun APK/AAB n’est versionné dans Git** : le binaire est construit depuis les sources `apps/android/` par le workflow `.github/workflows/release.yml` à chaque tag `v*`.
 
-Empreinte SHA-256 de la version 1.5.4 publiée (reportée dans `version.properties`) :
+Empreinte SHA-256 de la version 1.5.5 publiée (reportée dans `version.properties`) :
 
 ```text
-ad146338148de72b9a02f32d22da98f26f6a58ff191416c749670ae70f40bd22
+fad657173c1f6358cda7fd5cde46a13de1fe6165e4071626bac5fd4e5b325097
 ```
 
-## Nouveautés de la version 1.5.4
+## Nouveautés de la version 1.5.5
 
-- **Assistant de première configuration** en 3 étapes (année scolaire et classes, matières par défaut avec barème et coefficient, premier élève facultatif), relançable depuis l’onglet *Données*. Les classes déjà peuplées sont protégées.
-- **Bulletins scolaires PDF** : export par élève ou pour la classe / toute l’école depuis l’onglet *Données*, avec moyennes par matière, moyenne générale, rang, appréciation et observations. PDF A4 imprimable généré côté navigateur, sans dépendance externe.
-- **Interface mobile corrigée** : suppression du débordement horizontal sur petits écrans et de la transparence de l’en-tête collant qui laissait apparaître le contenu défilé.
+- **Fiabilité des données hors ligne** : invariants métier centralisés et appliqués par IndexedDB, assistant de configuration atomique, reprise au démarrage avec écran d’erreur si le stockage ne peut pas s’ouvrir, synchronisation automatique entre onglets.
+- **Lisibilité des exports** : la largeur de la colonne des noms s’adapte aux noms complets dans les feuilles Excel et l’édition des fiches élèves.
+- **Qualité** : tests de bout en bout dans un vrai navigateur (assistant, changement de classe, reprise du stockage, synchronisation multi-onglets), tests renforcés de la logique et des exports, garde-fous de publication avant chaque release.
 
 ## Principe
 
@@ -56,8 +56,8 @@ Sans `keystore.properties`, Gradle produit un APK non signé, à ne pas diffuser
 4. Créer et pousser un tag correspondant exactement à `versionName` :
 
    ```bash
-   git tag -a v1.5.4 -m "Gestionnaire de Notes 1.5.4"
-   git push origin v1.5.4
+   git tag -a v1.5.5 -m "Gestionnaire de Notes 1.5.5"
+   git push origin v1.5.5
    ```
 
 5. Le workflow `.github/workflows/release.yml` exécute d’abord un garde-fou qualité (cohérence tag/`versionName`, `versionCode` strictement croissant par rapport au tag précédent, empreinte SHA-256 renseignée, tests offline + online, lint, vérification `versionCode`/empreintes), puis génère les assets (`scripts/sync_web.py`), construit `assembleRelease` et `bundleRelease` avec les secrets de signature, renomme l’APK en `Gestionnaire-de-Notes.apk` et attache l’APK, l’AAB et les empreintes SHA-256 vérifiées à la Release GitHub. Aucune publication n’a lieu si un contrôle échoue.

@@ -1,7 +1,7 @@
 {
   "name": "gestionnaire-de-notes",
   "productName": "Gestionnaire de Notes",
-  "version": "1.5.4",
+  "version": "1.5.5",
   "description": "Gestionnaire de notes pour l'école primaire, hors ligne.",
   "main": "main.js",
   "author": "Ramiz",
