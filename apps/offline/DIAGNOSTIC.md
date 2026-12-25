@@ -180,3 +180,11 @@ Date : 2026-11-30
 - **Exploitation online (Lot 4)** : journaux JSON corrélés `X-Request-ID`, limitation des tentatives Basic (`429` + `Retry-After`), sauvegardes SQLite cohérentes avant import et via `flask backup-db`.
 - Publication du 25 décembre 2026 : tag et release `v1.5.5` (`versionCode` 14), workflow release réussi, APK/AAB signés publiés. SHA-256 APK : `3f6d3ad7425e1c6758e34c8852ebb5947fb0824366ccb5eaa6eb6f59150916c8` ; SHA-256 AAB : `e2866f957f871de515c2f0b8fcea772eca79fd80636bfa97911934151b6e6a11`.
 - Version Windows 1.5.5 reconstruite (Electron 45.7.0, ressources web 1.5.5, installateur NSIS et portable) et publiée sur la release `v1.5.5`. SHA-256 installateur : `d69bfb27786bd0d6b8b4d44b38022273f38a9922dbe467e47b4dd6c7a47d7c83` ; SHA-256 portable : `05eb9a63c6607b0150800d4cc8e3559cdbfaec884ab12e0af5b0d5442eb9a1ea`. Non exécuté sur Windows dans cet environnement (validation des contenus et des archives uniquement).
+
+## Version 1.5.6 (25 décembre 2026)
+
+- **Lieu de naissance des élèves** : champ facultatif (100 caractères max) dans l’ajout, la modification, l’assistant de première configuration et la liste des élèves ; migration IndexedDB `v4 → v5` non destructive et sauvegardes JSON compatibles avec les anciennes versions.
+- **Export Excel** : colonne `Lieu de Naissance` ajoutée dans les feuilles `Notes` et `Résultats` (largeur adaptative, volet figé ajusté), sans modification des bulletins PDF.
+- **Tests** : 48 tests hors ligne, 4 parcours E2E Playwright, 24 tests online, lint et contrôle de dérive réussis.
+- Publication du 25 décembre 2026 : tag et release `v1.5.6` (`versionCode` 15), workflow release réussi, APK/AAB signés publiés. SHA-256 APK : `223f42d13e8eb9ce3dcebe58339c671fa8258fa5a70bb0a0cff09126d4f1710c` ; SHA-256 AAB : `3fd8be4b7fb8e1421e408dde7a8f5c537f06f571202201ea838e5224250bb354`.
+- Version Windows 1.5.6 reconstruite (Electron 45.7.0, ressources web 1.5.6, installateur NSIS et portable) et publiée sur la release `v1.5.6`. SHA-256 installateur : `dea2e76ec6ce98d8c64314a449325408ae34191916a60ea868defa016c009fb9` ; SHA-256 portable : `546edfe1d3138c6aad7acacfd8fe37bad4972e16bf52fce1ddcdbb160ff92df4`. Non exécuté sur Windows dans cet environnement (validation des contenus et des archives uniquement).

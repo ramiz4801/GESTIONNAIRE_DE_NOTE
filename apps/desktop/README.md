@@ -6,7 +6,7 @@ sont stockées dans IndexedDB, dans le profil de l'application.
 
 ## Fonctionnalités
 
-- les mêmes écrans et calculs que la version hors ligne courante (source `version.properties`, 1.5.5) :
+- les mêmes écrans et calculs que la version hors ligne courante (source `version.properties`, 1.5.6) :
   assistant de configuration, classes, années scolaires, fiches élèves, notes, statistiques,
   bulletins PDF et export Excel ;
 - fenêtre native Windows, menus Édition/Affichage, raccourcis copier-coller ;
@@ -73,5 +73,5 @@ npm run dist:win
   raccourcis est personnalisée. electron-builder permet de lier l'icône à l'exécutable
   lors d'une build officielle signée.
 - La version bureau n'est pas publiée automatiquement par le workflow Android ; les
-  artefacts sont produits séparément puis joints manuellement à la Release (version 1.5.5
-  publiée sur la Release `v1.5.5`).
+  artefacts sont produits séparément puis joints manuellement à la Release (version 1.5.6
+  publiée sur la Release `v1.5.6`).
