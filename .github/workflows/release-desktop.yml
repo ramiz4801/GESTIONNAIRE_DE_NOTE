@@ -1,0 +1,66 @@
+name: Publier la version Windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag de la Release existante (ex. v1.5.6)"
+        required: true
+        default: "v1.5.6"
+
+permissions:
+  contents: write
+
+jobs:
+  desktop:
+    name: Construire et joindre les artefacts Windows
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Installer les outils de packaging
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nsis zip unzip rsync
+
+      - name: Construire le portable et l'installateur
+        run: |
+          set -euo pipefail
+          VERSION="$(python3 -c "import json;print(json.load(open('apps/desktop/package.json'))['version'])")"
+          if [ "v${VERSION}" != "${{ inputs.tag }}" ]; then
+            echo "Le tag ${{ inputs.tag }} ne correspond pas à la version ${VERSION}." >&2
+            exit 1
+          fi
+          cd apps/desktop
+          ./scripts/build-portable.sh
+          ./scripts/build-installer.sh
+
+      - name: Vérifier les archives et empreintes
+        run: |
+          set -euo pipefail
+          cd apps/desktop/release
+          sha256sum -c Gestionnaire-de-Notes-*-Setup.exe.sha256
+          sha256sum -c Gestionnaire-de-Notes-*-Windows-x64-portable.zip.sha256
+          unzip -tq Gestionnaire-de-Notes-*-Windows-x64-portable.zip
+
+      - name: Publier sur la Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION="$(python3 -c "import json;print(json.load(open('apps/desktop/package.json'))['version'])")"
+          cd apps/desktop/release
+          gh release upload "${{ inputs.tag }}" \
+            "Gestionnaire-de-Notes-${VERSION}-Setup.exe" \
+            "Gestionnaire-de-Notes-${VERSION}-Setup.exe.sha256" \
+            "Gestionnaire-de-Notes-${VERSION}-Windows-x64-portable.zip" \
+            "Gestionnaire-de-Notes-${VERSION}-Windows-x64-portable.zip.sha256" \
+            --clobber
