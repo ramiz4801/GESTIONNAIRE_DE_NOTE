@@ -29,6 +29,7 @@
               "school_year": { "type": "string" },
               "sex": { "type": "string", "enum": ["", "F", "M"] },
               "birthdate": { "type": "string" },
+              "birthplace": { "type": "string" },
               "notes": { "type": "string" },
               "created_at": { "type": "string" }
             }

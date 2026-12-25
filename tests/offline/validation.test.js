@@ -38,6 +38,7 @@ test('validateStudent normalise, vérifie classe, doublon et date', () => {
     school_year: '2026-2027',
     sex: 'F',
     birthdate: '12/03/2018',
+    birthplace: '  Bamako  ',
     notes: '  Nouvelle  ',
   });
   assert.deepEqual(valid, {
@@ -46,6 +47,7 @@ test('validateStudent normalise, vérifie classe, doublon et date', () => {
     school_year: '2026-2027',
     sex: 'F',
     birthdate: '2018-03-12',
+    birthplace: 'Bamako',
     notes: 'Nouvelle',
   });
   assert.throws(
@@ -73,6 +75,10 @@ test('validateStudent normalise, vérifie classe, doublon et date', () => {
   assert.throws(
     () => validateStudent(data, { name: 'Test', class_id: 1, birthdate: '29/02/2015' }),
     /Date de naissance invalide/,
+  );
+  assert.throws(
+    () => validateStudent(data, { name: 'Test', class_id: 1, birthplace: 'x'.repeat(101) }),
+    /lieu de naissance est trop long/,
   );
 });
 

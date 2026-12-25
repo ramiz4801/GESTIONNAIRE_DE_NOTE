@@ -539,16 +539,24 @@ function nameColumnWidth(state) {
   return Math.max(29, Math.min(105, longest + 4));
 }
 
+function birthplaceColumnWidth(state) {
+  const longest = (state.students || []).reduce(
+    (max, student) => Math.max(max, String(student.birthplace || '').length),
+    0,
+  );
+  return Math.max(18, Math.min(45, longest + 4));
+}
+
 function buildNotesSheet(state, stats, ranks) {
   const columns = exportColumns(state);
   const n = columns.length;
-  const totalCols = 9 + n;
+  const totalCols = 10 + n;
   const noteIndex = totalCols + 1;
   const ordered = [...state.students].sort((a, b) => a.name.localeCompare(b.name, 'fr'));
 
   const headers = [
     cell('N°', 'hdr'), cell('Noms & Prénoms', 'hdr'), cell('Classe', 'hdr'),
-    cell('Date de\nNaissance', 'hdr'), cell('Sexe', 'hdr'),
+    cell('Date de\nNaissance', 'hdr'), cell('Lieu de\nNaissance', 'hdr'), cell('Sexe', 'hdr'),
     ...columns.map((column) => cell(
       column.scale ? `${column.name} (/${column.scale})` : column.name,
       'hdr',
@@ -582,6 +590,7 @@ function buildNotesSheet(state, stats, ranks) {
       cell(s.name, s.sex === 'F' ? 'dataF' : 'data'),
       cell(classLabel(state, s), 'dataCtr'),
       cell(formatBirthdate(s.birthdate), 'dataCtr'),
+      cell(s.birthplace || '', 'dataCtr'),
       cell(sexLabel(s.sex), 'dataCtr'),
       ...vals.map((v) => (v == null ? cell('', 'dataCtr') : cell(v, 'dataCtr'))),
       cell(total, even ? 'total1' : 'total2', 'Number', { kind: 'total', n }),
@@ -595,7 +604,7 @@ function buildNotesSheet(state, stats, ranks) {
 
   return makeSheet('Notes', rows, {
     cols: Math.max(totalCols, noteIndex + 2),
-    widths: [6, nameColumnWidth(state), 14, 13, 8, ...columns.map(() => 11), 10, 10, 8, 23, 3, 38, 12],
+    widths: [6, nameColumnWidth(state), 14, 13, birthplaceColumnWidth(state), 8, ...columns.map(() => 11), 10, 10, 8, 23, 3, 38, 12],
     heights: { 1: 30 },
     freeze: { x: 3, y: 2 },
     tabColor: 49,
@@ -605,12 +614,12 @@ function buildNotesSheet(state, stats, ranks) {
 function buildResultsSheet(state, stats, ranks) {
   const columns = exportColumns(state);
   const n = columns.length;
-  const totalCols = 9 + n;
+  const totalCols = 10 + n;
   const ordered = [...state.students].sort(averageComparator(stats));
 
   const headers = [
     cell('N°', 'hdr'), cell('Noms & Prénoms', 'hdr'), cell('Classe', 'hdr'),
-    cell('Date de\nNaissance', 'hdr'), cell('Sexe', 'hdr'),
+    cell('Date de\nNaissance', 'hdr'), cell('Lieu de\nNaissance', 'hdr'), cell('Sexe', 'hdr'),
     ...columns.map((column) => cell(
       column.scale ? `${column.name} (/${column.scale})` : column.name,
       'hdr',
@@ -643,6 +652,7 @@ function buildResultsSheet(state, stats, ranks) {
       cell(s.name, nameStyle),
       cell(classLabel(state, s), ctrStyle),
       cell(formatBirthdate(s.birthdate), ctrStyle),
+      cell(s.birthplace || '', ctrStyle),
       cell(sexLabel(s.sex), ctrStyle),
       ...vals.map((v) => (v == null ? cell('', ctrStyle) : cell(v, ctrStyle))),
       cell(total, even ? 'total2' : 'total1', 'Number', { kind: 'total', n }),
@@ -654,9 +664,9 @@ function buildResultsSheet(state, stats, ranks) {
 
   return makeSheet('Résultats', rows, {
     cols: totalCols,
-    widths: [6, nameColumnWidth(state), 14, 14, 8, ...columns.map(() => 11), 10, 10, 8, 23],
+    widths: [6, nameColumnWidth(state), 14, 14, birthplaceColumnWidth(state), 8, ...columns.map(() => 11), 10, 10, 8, 23],
     heights: { 1: 38, 2: 20, 4: 18, 7: 30 },
-    freeze: { x: 5, y: 6 },
+    freeze: { x: 6, y: 6 },
     tabColor: 50,
   });
 }

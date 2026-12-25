@@ -75,6 +75,7 @@ test('planSetup conserve les classes protégées, supprime les classes vides non
       className: 'CE2',
       sex: 'F',
       birthdate: '12/03/2018',
+      birthplace: '  Bamako  ',
       notes: '  Nouvelle élève  ',
     },
   }, existingData());
@@ -91,6 +92,7 @@ test('planSetup conserve les classes protégées, supprime les classes vides non
     className: 'CE2',
     sex: 'F',
     birthdate: '2018-03-12',
+    birthplace: 'Bamako',
     notes: 'Nouvelle élève',
   });
 });

@@ -119,6 +119,7 @@ export function validateBackup(payload) {
       school_year: optionalString(student.school_year, 9),
       sex,
       birthdate,
+      birthplace: optionalString(student.birthplace, 100),
       notes: optionalString(student.notes, 500),
       ...(student.created_at ? { created_at: String(student.created_at) } : {}),
     };

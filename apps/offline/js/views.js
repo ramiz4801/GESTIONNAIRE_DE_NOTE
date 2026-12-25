@@ -115,8 +115,11 @@ function renderStudents(state) {
   $('studentsList').innerHTML = scoped.length
     ? scoped.map((student) => {
         const klass = classNameOf(student, state);
-        const details = [sexLabel(student.sex), student.birthdate ? formatBirthdate(student.birthdate) : '']
-          .filter(Boolean).join(' · ');
+        const details = [
+          sexLabel(student.sex),
+          student.birthdate ? formatBirthdate(student.birthdate) : '',
+          student.birthplace || '',
+        ].filter(Boolean).join(' · ');
         return `
         <li class="list-item">
           <details class="list-edit">
@@ -144,6 +147,9 @@ function renderStudents(state) {
                 </label>
                 <label>Date de naissance
                   <input type="text" name="birthdate" inputmode="numeric" data-birthdate placeholder="JJ/MM/AAAA" maxlength="10" autocomplete="off" value="${esc(student.birthdate ? formatBirthdate(student.birthdate) : '')}" aria-label="Date de naissance de ${esc(student.name)}">
+                </label>
+                <label>Lieu de naissance
+                  <input type="text" name="birthplace" maxlength="100" autocomplete="off" placeholder="Facultatif : ville, pays…" value="${esc(student.birthplace || '')}" aria-label="Lieu de naissance de ${esc(student.name)}">
                 </label>
               </div>
               <label class="edit-notes">Observations

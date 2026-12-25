@@ -11,10 +11,11 @@ async function skipWizard(page) {
   await expect(page.locator('#setupWizard')).toBeHidden();
 }
 
-async function addStudent(page, name, className = 'CP1') {
+async function addStudent(page, name, className = 'CP1', birthplace = '') {
   await page.locator('#tab-btn-students').click();
   await page.locator('#studentName').fill(name);
   await page.locator('#studentClass').selectOption({ label: className });
+  if (birthplace) await page.locator('#studentBirthplace').fill(birthplace);
   await page.locator('#studentForm button[type="submit"]').click();
   await expect(page.locator('#toast')).toContainText('Élève ajouté.');
   await expect(page.locator('#studentsList')).toContainText(name);
@@ -53,6 +54,7 @@ test('assistant de première configuration : classes, matières, premier élève
   await page.locator('#setupStudentClass').selectOption({ label: 'CP1' });
   await page.locator('#setupStudentSex').selectOption('F');
   await page.locator('#setupStudentBirthdate').fill('12/03/2018');
+  await page.locator('#setupStudentBirthplace').fill('Bamako');
   await page.locator('#wizardNextBtn').click();
 
   await expect(page.locator('#setupWizard')).toBeHidden();
@@ -71,13 +73,18 @@ test('assistant de première configuration : classes, matières, premier élève
   await expect(page.locator('#tbody')).toContainText('Aminata Traoré');
   await expect(page.locator('#setupWizard')).toBeHidden();
   await expect(page.locator('#bootError')).toBeHidden();
+  await page.locator('#tab-btn-students').click();
+  const studentDetails = page.locator('#studentsList details', { hasText: 'Aminata Traoré' });
+  await studentDetails.locator('summary').click();
+  await expect(studentDetails.locator('input[name="birthplace"]')).toHaveValue('Bamako');
+  await expect(studentDetails.locator('summary')).toContainText('Bamako');
 });
 
 test('changement de classe : confirmation, conservation des notes et création de la matière cible', async ({ page }) => {
   await openFreshApp(page);
   await skipWizard(page);
 
-  await addStudent(page, 'Alice', 'CP1');
+  await addStudent(page, 'Alice', 'CP1', 'Bamako');
 
   // Matière et note en CP1.
   await page.locator('#tab-btn-subjects').click();
@@ -129,6 +136,7 @@ test('changement de classe : confirmation, conservation des notes et création d
   await pendingClick;
 
   await expect(page.locator('#toast')).toContainText('Fiche de l’élève mise à jour.');
+  await expect(page.locator('#studentsList details', { hasText: 'Alice' }).locator('summary')).toContainText('Bamako');
   await page.locator('#tab-btn-results').click();
   row = page.locator('#tbody tr', { hasText: 'Alice' });
   await expect(row).toContainText('CP2');

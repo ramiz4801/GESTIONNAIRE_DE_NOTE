@@ -33,6 +33,7 @@ function studentInput(overrides = {}) {
     school_year: '2026-2027',
     sex: 'F',
     birthdate: '2018-03-12',
+    birthplace: 'Bamako',
     notes: '',
     ...overrides,
   };
@@ -106,9 +107,10 @@ test('db: CRUD et invariants centralisés (élèves, matières, notes)', async (
     /déjà ce nom/,
   );
   const updated = await updateStudent(db, aliceId, {
-    name: 'Alice', class_id: 1, notes: 'Élève attentive', sex: 'F', birthdate: '2018-03-12',
+    name: 'Alice', class_id: 1, notes: 'Élève attentive', sex: 'F', birthdate: '2018-03-12', birthplace: 'Kayes',
   });
   assert.equal(updated.notes, 'Élève attentive');
+  assert.equal(updated.birthplace, 'Kayes');
   await assert.rejects(
     () => updateStudent(db, aliceId, { name: 'Alice', class_id: 999 }),
     /introuvable/,
@@ -216,7 +218,7 @@ test('db: applySetup applique tout dans une transaction et annule tout en cas d�
       { name: 'Mathématiques', scale: 20, coefficient: 2 },
       { name: 'Français', scale: 10, coefficient: 1 },
     ],
-    student: { name: 'Aminata', className: '6e A', sex: 'F', birthdate: '12/03/2018', notes: '' },
+    student: { name: 'Aminata', className: '6e A', sex: 'F', birthdate: '12/03/2018', birthplace: 'Bamako', notes: '' },
   });
   assert.deepEqual(summary, {
     schoolYear: '2027-2028',
@@ -233,6 +235,7 @@ test('db: applySetup applique tout dans une transaction et annule tout en cas d�
   assert.equal(data.subjects.length, 4);
   assert.equal(data.students.length, 1);
   assert.equal(data.students[0].school_year, '2027-2028');
+  assert.equal(data.students[0].birthplace, 'Bamako');
   assert.equal(data.students[0].class_id, data.classes.find((c) => c.name === '6e A').id);
 
   // Échec volontaire : doublon d'élève dans la classe conservée et l'année active.
@@ -340,6 +343,8 @@ test('db: migration v3 du catalogue commun vers les matières par classe', async
 
   const db = await openDB();
   const data = await getAllData(db);
+  // Le lieu de naissance est ajouté aux élèves existants lors de la migration.
+  assert.equal(data.students[0].birthplace, '');
   // Une matière par classe active uniquement (les lignes inactives sans note sont ignorées).
   assert.equal(data.subjects.length, 2);
   assert.ok(data.subjects.every((subject) => subject.class_id === 1));

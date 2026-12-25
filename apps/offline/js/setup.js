@@ -79,7 +79,7 @@ export function openSetupWizard({ store, onFinished, onSkipped } = {}) {
       scale: subject.scale,
       coefficient: subject.coefficient,
     })),
-    student: { name: '', className: '', sex: '', birthdate: '', notes: '' },
+    student: { name: '', className: '', sex: '', birthdate: '', birthplace: '', notes: '' },
   };
 
   const stepsEl = root.querySelector('#wizardSteps');
@@ -181,19 +181,23 @@ export function openSetupWizard({ store, onFinished, onSkipped } = {}) {
     const className = root.querySelector('#setupStudentClass')?.value || '';
     const sex = root.querySelector('#setupStudentSex')?.value || '';
     const rawBirthdate = root.querySelector('#setupStudentBirthdate')?.value || '';
+    const birthplace = root.querySelector('#setupStudentBirthplace')?.value.trim() || '';
     const notes = root.querySelector('#setupStudentNotes')?.value || '';
     if (!name) {
-      draft.student = { name: '', className: '', sex: '', birthdate: '', notes: '' };
+      draft.student = { name: '', className: '', sex: '', birthdate: '', birthplace: '', notes: '' };
       return;
     }
     if (!className) throw new Error('Choisissez la classe du premier élève.');
+    if (birthplace.length > 100) {
+      throw new Error('Le lieu de naissance est trop long (100 caractères maximum).');
+    }
     let birthdate = '';
     if (rawBirthdate.trim()) {
       const parsed = parseBirthdate(rawBirthdate);
       if (!parsed.ok) throw new Error(parsed.message);
       birthdate = parsed.iso || '';
     }
-    draft.student = { name, className, sex, birthdate, notes };
+    draft.student = { name, className, sex, birthdate, birthplace, notes };
   }
 
   function renderSteps() {
@@ -312,6 +316,10 @@ export function openSetupWizard({ store, onFinished, onSkipped } = {}) {
           <input id="setupStudentBirthdate" type="text" inputmode="numeric" data-birthdate placeholder="JJ/MM/AAAA" maxlength="10" autocomplete="off" value="${esc(draft.student.birthdate ? formatBirthdate(draft.student.birthdate) : '')}">
           <span class="field-hint">Format : jour/mois/année, ex. 12/03/2018.</span>
         </div>
+      </div>
+      <div class="field">
+        <label for="setupStudentBirthplace">Lieu de naissance</label>
+        <input id="setupStudentBirthplace" type="text" maxlength="100" placeholder="Facultatif : ville, pays…" autocomplete="off" value="${esc(draft.student.birthplace || '')}">
       </div>
       <div class="field">
         <label for="setupStudentNotes">Observations</label>

@@ -49,6 +49,11 @@ export function validateStudent(data, input = {}, options = {}) {
     birthdate = parsed.iso || '';
   }
 
+  const birthplace = String(input.birthplace ?? '').trim();
+  if (birthplace.length > 100) {
+    throw new Error('Le lieu de naissance est trop long (100 caractères maximum).');
+  }
+
   const sex = ['M', 'F'].includes(input.sex) ? input.sex : '';
   const notes = String(input.notes ?? '').trim();
   if (notes.length > 500) {
@@ -71,6 +76,7 @@ export function validateStudent(data, input = {}, options = {}) {
     school_year: schoolYear,
     sex,
     birthdate,
+    birthplace,
     notes,
   };
 }

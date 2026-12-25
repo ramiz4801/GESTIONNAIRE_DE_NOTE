@@ -87,6 +87,21 @@ test('views: rend l’onglet données sans erreur avec les éléments attendus',
   assert.equal(elements.get('exportBulletinsBtn').disabled, false);
 });
 
+test('views: l’édition d’un élève propose et conserve le lieu de naissance', () => {
+  const elements = installFakeDom();
+  const state = sampleState({
+    students: [{
+      id: 1, name: 'Alice', class_id: 1, school_year: '2026-2027', sex: 'F',
+      birthdate: '2018-03-12', birthplace: 'Bamako',
+    }],
+  });
+  render(state, 'students', 1);
+  const list = elements.get('studentsList').innerHTML;
+  assert.match(list, /name="birthplace"/);
+  assert.match(list, /value="Bamako"/);
+  assert.match(list, /Bamako/);
+});
+
 test('views: l’index fournit l’écran de reprise si le stockage local échoue', () => {
   const html = readFileSync(
     new URL('../../apps/offline/index.html', import.meta.url),

@@ -7,7 +7,7 @@ import { UNASSIGNED_CLASS_ID } from './domain/school.js';
 import { validateStudent, validateSubject, validateGrade } from './domain/validation.js';
 
 const DB_NAME = 'gestionnaire-notes-offline';
-const DB_VERSION = 4;
+const DB_VERSION = 5;
 const SUBJECTS_MIGRATION_KEY = 'subjectsPerClassMigrated';
 
 export { normalizeScale, UNASSIGNED_CLASS_ID };
@@ -219,7 +219,21 @@ export async function openDB() {
             school_year: student.school_year || year,
             sex: student.sex || '',
             birthdate: student.birthdate || '',
+            birthplace: student.birthplace || '',
             notes: student.notes || '',
+          });
+          cursor.continue();
+        };
+      } else if (event.oldVersion < 5) {
+        // Ajoute le lieu de naissance aux élèves existants sans toucher au reste.
+        const cursorReq = studentStore.openCursor();
+        cursorReq.onsuccess = () => {
+          const cursor = cursorReq.result;
+          if (!cursor) return;
+          const student = cursor.value;
+          cursor.update({
+            ...student,
+            birthplace: student.birthplace || '',
           });
           cursor.continue();
         };
@@ -413,6 +427,7 @@ export async function updateStudent(db, id, data = {}) {
       ...('school_year' in data ? { school_year: data.school_year } : {}),
       ...('sex' in data ? { sex: data.sex } : {}),
       ...('birthdate' in data ? { birthdate: data.birthdate } : {}),
+      ...('birthplace' in data ? { birthplace: data.birthplace } : {}),
       ...('notes' in data ? { notes: data.notes } : {}),
     };
     const existing = await loadValidationData(tx, ['students', 'classes', 'settings']);
@@ -744,6 +759,7 @@ export async function moveStudentWithGrades(db, studentId, data = {}, plans = []
       ...('school_year' in data ? { school_year: data.school_year } : {}),
       ...('sex' in data ? { sex: data.sex } : {}),
       ...('birthdate' in data ? { birthdate: data.birthdate } : {}),
+      ...('birthplace' in data ? { birthplace: data.birthplace } : {}),
       ...('notes' in data ? { notes: data.notes } : {}),
     };
     const validated = validateStudent(existing, merged, {

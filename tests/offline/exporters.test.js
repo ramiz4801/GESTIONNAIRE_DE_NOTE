@@ -14,8 +14,8 @@ function exportState() {
       { id: 11, class_id: 1, name: 'Mathématiques', scale: 20, coefficient: 2, counts: true, rounding: 0 },
     ],
     students: [
-      { id: 1, name: 'Alice', class_id: 1, school_year: '2026-2027', sex: 'F', birthdate: '2018-03-12', notes: '' },
-      { id: 2, name: 'Brahim', class_id: 1, school_year: '2026-2027', sex: 'M', birthdate: '2017-11-04', notes: 'Suivi' },
+      { id: 1, name: 'Alice', class_id: 1, school_year: '2026-2027', sex: 'F', birthdate: '2018-03-12', birthplace: 'Bamako', notes: '' },
+      { id: 2, name: 'Brahim', class_id: 1, school_year: '2026-2027', sex: 'M', birthdate: '2017-11-04', birthplace: 'Kayes', notes: 'Suivi' },
     ],
     grades: [
       { id: 1, student_id: 1, subject_id: 10, value: 8 },
@@ -37,6 +37,17 @@ test('buildResultsWorkbook élargit la colonne Noms & Prénoms pour un nom long'
   assert.equal(widths.length, 3, 'les colonnes des trois feuilles doivent être trouvées');
   const wide = widths.filter((width) => width >= longName.length + 4);
   assert.equal(wide.length, 2, 'les feuilles Notes et Résultats doivent élargir la colonne des noms');
+});
+
+test('buildResultsWorkbook ajoute le lieu de naissance dans Notes et Résultats', async () => {
+  const state = exportState();
+  state.students[0].birthplace = 'Bamako';
+  state.students[1].birthplace = 'Kayes';
+  const blob = buildResultsWorkbook(state, compute(state, state.students));
+  const text = Buffer.from(await blob.arrayBuffer()).toString('utf8');
+  assert.equal((text.match(/Lieu de/g) || []).length, 2, 'en-tête présent dans les deux feuilles');
+  assert.equal((text.match(/>Bamako</g) || []).length, 2, 'lieu de naissance présent dans les deux feuilles');
+  assert.equal((text.match(/>Kayes</g) || []).length, 2, 'second lieu de naissance présent dans les deux feuilles');
 });
 
 test('buildResultsWorkbook produit un classeur XLSX avec les 3 feuilles et les données', async () => {

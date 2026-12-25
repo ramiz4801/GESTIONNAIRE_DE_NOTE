@@ -23,7 +23,7 @@ function validData() {
     students: [
       {
         id: 1, name: 'Alice', class_id: 1, school_year: '2026-2027',
-        sex: 'F', birthdate: '2018-03-12', notes: '',
+        sex: 'F', birthdate: '2018-03-12', birthplace: 'Bamako', notes: '',
       },
     ],
     subjects: [
@@ -93,6 +93,13 @@ test('validateBackup rejette les sauvegardes incohérentes', () => {
     () => validateBackup({ schemaVersion: 1, data }),
     /deux années consécutives/,
   );
+});
+
+test('validateBackup accepte une ancienne sauvegarde sans lieu de naissance', () => {
+  const data = validData();
+  delete data.students[0].birthplace;
+  const parsed = validateBackup({ schemaVersion: 1, data });
+  assert.equal(parsed.data.students[0].birthplace, '');
 });
 
 test('parseBackup refuse un JSON illisible', () => {

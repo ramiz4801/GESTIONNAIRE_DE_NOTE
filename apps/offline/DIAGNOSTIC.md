@@ -77,7 +77,7 @@ Date : 2026-11-30
 
 ## Organisation par classe et année scolaire (9 décembre 2026)
 - Schéma IndexedDB passé en version 2 : nouveaux magasins `classes` et `settings`, index `class_id`, `school_year` et `class_year` sur `students`.
-- Migration sans perte : les élèves créés avant cette version reçoivent la classe `Non affecté` (identifiant 7), l’année scolaire en cours, et les champs `sex`, `birthdate`, `notes` vides.
+- Migration sans perte : les élèves créés avant cette version reçoivent la classe `Non affecté` (identifiant 7), l’année scolaire en cours, et les champs `sex`, `birthdate`, `birthplace`, `notes` vides.
 - Classes par défaut : CP1, CP2, CE1, CE2, CM1, CM2, plus `Non affecté` pour les données historiques. Ajout, renommage et suppression disponibles ; une classe contenant encore des élèves ne peut pas être supprimée.
 - Années scolaires : calcul de septembre à août, sélecteur dans l’en-tête, données d’élèves filtrées par année active, création (`AAAA-AAAA`) et suppression d’une année vide. Les classes et les matières sont communes à toute l’école.
 - Interface : barre d’année, pastilles de classes avec effectifs, liste et formulaire d’élève filtrés par classe, tableau de résultats avec colonne Classe, synthèse par classe et pour toute l’école, fiches élèves modifiables avec sexe, date de naissance et observations.

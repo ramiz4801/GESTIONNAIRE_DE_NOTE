@@ -22,7 +22,7 @@ Quatre déclinaisons du même produit à partir d'une base commune :
 - Le contrat partagé se limite au socle `students`, `subjects`, `grades` (`id`, `name`, barème `scale`, `value`…). Les champs `classes` et `settings`, ainsi que les métadonnées riches de l'élève et des matières, sont une **extension propre à la sauvegarde hors ligne**.
 - Endpoints online : `GET /api/export`, `POST /api/import`, CRUD `/api/students`, `/api/subjects`, `/api/grades`, `GET /api/stats`.
 - L'import online et la restauration hors ligne valident le contrat avant toute écriture ; un import/une restauration invalide ne modifie rien.
-- **Import offline → online (perte documentée)** : seuls l'identifiant et le nom des élèves, l'identifiant, le nom et le barème des matières, et la valeur des notes sont conservés. Sont ignorés : classes (`class_id`, `classes`), années scolaires (`school_year`, `activeSchoolYear`, `schoolYears`), métadonnées élèves (`sex`, `birthdate`, `notes`, `created_at`), réglages matières (`coefficient` recalculé du barème, `counts`, `rounding`, `created_at`) et `class_subjects`. Un aller-retour offline → online → offline n'est donc pas fidèle.
+- **Import offline → online (perte documentée)** : seuls l'identifiant et le nom des élèves, l'identifiant, le nom et le barème des matières, et la valeur des notes sont conservés. Sont ignorés : classes (`class_id`, `classes`), années scolaires (`school_year`, `activeSchoolYear`, `schoolYears`), métadonnées élèves (`sex`, `birthdate`, `birthplace`, `notes`, `created_at`), réglages matières (`coefficient` recalculé du barème, `counts`, `rounding`, `created_at`) et `class_subjects`. Un aller-retour offline → online → offline n'est donc pas fidèle.
 - `coefficient` reste exposé dans le JSON online (2 pour /20, 1 pour /10) ; l'import accepte `scale` ou l'ancien `coefficient`.
 - La sauvegarde/restauration JSON hors ligne (onglet Données) utilise le même format étendu, avec validation complète.
 
@@ -30,7 +30,7 @@ Quatre déclinaisons du même produit à partir d'une base commune :
 - `js/domain/` : logique pure testée (`birthdate.js`, `grades.js`, `school.js`, `setup.js`, `validation.js`).
 - `js/subjects.js`, `js/exporters.js` : règles des matières et génération XLSX.
 - `js/bulletins.js`, `js/setup.js` : génération des bulletins PDF et assistant de configuration.
-- `js/db.js` : IndexedDB v4, migrations, opérations multi-magasins atomiques (changement de classe, assistant, restauration) ; les invariants métier y sont appliqués via `domain/validation.js` avant toute écriture ; `getAllData` lit tous les magasins dans une transaction unique.
+- `js/db.js` : IndexedDB v5, migrations, opérations multi-magasins atomiques (changement de classe, assistant, restauration) ; les invariants métier y sont appliqués via `domain/validation.js` avant toute écriture ; `getAllData` lit tous les magasins dans une transaction unique.
 - `js/store.js`, `js/sync.js` : état applicatif, rechargement sérialisé et synchronisation inter-onglets (BroadcastChannel, repli `storage`).
 - `js/views.js` : rendu HTML sans accès direct au stockage.
 - `js/backup.js` et `js/services/` : validation/sérialisation des sauvegardes, export Excel/PDF, application atomique de l'assistant, plateforme.

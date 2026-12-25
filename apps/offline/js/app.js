@@ -206,13 +206,13 @@ async function seed() {
     const cm1 = byName('CM1') || state.classes[0];
     const year = state.activeYear;
     await addStudent(db, {
-      name: 'Alice', class_id: cp1.id, school_year: year, sex: 'F', birthdate: '2018-03-12',
+      name: 'Alice', class_id: cp1.id, school_year: year, sex: 'F', birthdate: '2018-03-12', birthplace: 'Bamako',
     });
     await addStudent(db, {
-      name: 'Brahim', class_id: cp2.id, school_year: year, sex: 'M', birthdate: '2017-11-04',
+      name: 'Brahim', class_id: cp2.id, school_year: year, sex: 'M', birthdate: '2017-11-04', birthplace: 'Kayes',
     });
     await addStudent(db, {
-      name: 'Chloé', class_id: cm1.id, school_year: year, sex: 'F', birthdate: '2015-06-21',
+      name: 'Chloé', class_id: cm1.id, school_year: year, sex: 'F', birthdate: '2015-06-21', birthplace: 'Sikasso',
       notes: 'Élève sérieuse, à encourager à l’oral.',
     });
     const seedClasses = [...new Set([cp1, cp2, cm1])];
@@ -301,10 +301,12 @@ function bind() {
         school_year: state.activeYear,
         sex: $('studentSex').value,
         birthdate,
+        birthplace: $('studentBirthplace').value.trim(),
         notes: $('studentNotes').value,
       });
       $('studentName').value = '';
       $('studentBirthdate').value = '';
+      $('studentBirthplace').value = '';
       $('studentNotes').value = '';
       await store.refresh();
       msg('Élève ajouté.', 'ok');
@@ -528,6 +530,7 @@ function bind() {
           class_id: classId,
           sex: form.querySelector('select[name="sex"]').value,
           birthdate,
+          birthplace: form.querySelector('input[name="birthplace"]').value.trim(),
           notes: form.querySelector('textarea[name="notes"]').value,
         }, plans);
         await store.refresh();

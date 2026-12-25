@@ -138,11 +138,16 @@ export function planSetup(input = {}, existing = {}) {
       if (!parsed.ok) throw new Error(parsed.message);
       birthdate = parsed.iso || '';
     }
+    let birthplace = String(rawStudent.birthplace ?? '').trim();
+    if (birthplace.length > 100) {
+      throw new Error('Le lieu de naissance est trop long (100 caractères maximum).');
+    }
     student = {
       name,
       className: matched,
       sex: ['M', 'F'].includes(rawStudent.sex) ? rawStudent.sex : '',
       birthdate,
+      birthplace,
       notes: String(rawStudent.notes ?? '').trim().slice(0, 500),
     };
   }

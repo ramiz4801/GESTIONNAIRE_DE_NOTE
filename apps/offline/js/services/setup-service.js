@@ -140,6 +140,7 @@ export async function applySetup(db, input) {
         school_year: plan.schoolYear,
         sex: plan.student.sex,
         birthdate: plan.student.birthdate,
+        birthplace: plan.student.birthplace,
         notes: plan.student.notes,
       };
       const validated = validateStudent(
