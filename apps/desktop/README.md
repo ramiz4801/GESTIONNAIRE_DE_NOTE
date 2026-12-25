@@ -72,6 +72,6 @@ npm run dist:win
 - L'icône du fichier `.exe` reste celle d'Electron ; l'icône de la fenêtre et des
   raccourcis est personnalisée. electron-builder permet de lier l'icône à l'exécutable
   lors d'une build officielle signée.
-- La version bureau n'est pas publiée automatiquement par le workflow Android ; les
-  artefacts sont produits séparément puis joints manuellement à la Release (version 1.5.6
-  publiée sur la Release `v1.5.6`).
+- Les artefacts Windows peuvent être construits et joints à une Release existante
+  depuis l'onglet Actions via le workflow `release-desktop.yml` (`workflow_dispatch`,
+  version 1.5.6 publiée sur la Release `v1.5.6`).

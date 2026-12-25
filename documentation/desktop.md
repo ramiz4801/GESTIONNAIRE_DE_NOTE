@@ -20,8 +20,8 @@ Configuration requise : Windows 10 ou 11 en 64 bits. Les deux fichiers font envi
 ### Empreintes SHA-256
 
 ```text
-dea2e76ec6ce98d8c64314a449325408ae34191916a60ea868defa016c009fb9  Gestionnaire-de-Notes-1.5.6-Setup.exe
-546edfe1d3138c6aad7acacfd8fe37bad4972e16bf52fce1ddcdbb160ff92df4  Gestionnaire-de-Notes-1.5.6-Windows-x64-portable.zip
+4728f47371902b6e72afa0dba2390d87daefdcb7dab856460b8e698dbe490574  Gestionnaire-de-Notes-1.5.6-Setup.exe
+ba0bf2b99ce6de4422ff9edc6866575fd88d16829d79c7395783fd1d31a75b1a  Gestionnaire-de-Notes-1.5.6-Windows-x64-portable.zip
 ```
 
 ## Installation
